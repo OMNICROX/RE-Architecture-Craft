@@ -1,4 +1,5 @@
 # RE:Architecture Craft
+OUTDATED
 
 [![Discord](https://img.shields.io/badge/Discord-Nation%20of%20Awesome-5865F2?logo=discord&logoColor=white)](https://discord.gg/a8VRt3jmuT)
 
