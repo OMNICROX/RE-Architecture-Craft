@@ -1,0 +1,12 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "gtnharch.mixin.worlds",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "OldItemsMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

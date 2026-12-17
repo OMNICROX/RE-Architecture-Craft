@@ -12,4 +12,11 @@ neoForge {
 dependencies {
     // Distant Horizons API (compat in gtnharch.compat.DhCompat, only used when DH is installed)
     compileOnly "maven.modrinth:distanthorizons:${rootProject.dh_version}"
+    // Litematica (gtnharch.mixin.litematica: only used when it is installed)
+    compileOnly("maven.modrinth:litematica:${rootProject.litematica_version}") { transitive = false }
+    compileOnly("maven.modrinth:malilib:${rootProject.malilib_version}") { transitive = false }
+    compileOnly 'org.spongepowered:mixin:0.8.5'
+    // Jade and JEI (compat in gtnharch.compat.JadeCompat and JeiCompat, only used when they are installed)
+    compileOnly "maven.modrinth:jade:${rootProject.jade_neoforge_version}"
+    compileOnly "maven.modrinth:jei:${rootProject.jei_neoforge_version}"
 }

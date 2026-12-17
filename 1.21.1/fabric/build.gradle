@@ -28,7 +28,7 @@ loom {
         client {
             source sourceSets.devtest
             // Sodium refuses the dev launcher's LWJGL snapshot on Linux; the check is only about old driver crashes
-            if (project.hasProperty('sodium')) vmArg '-Dsodium.checks.issue2561=false'
+            if (project.hasProperty('sodium') || project.hasProperty('shaders')) vmArg '-Dsodium.checks.issue2561=false'
             if (project.hasProperty('quickplay')) programArgs '--quickPlaySingleplayer', project.quickplay
         }
     }
@@ -42,8 +42,38 @@ dependencies {
     modImplementation "net.fabricmc:fabric-loader:${rootProject.fabric_loader_version}"
     modImplementation "net.fabricmc.fabric-api:fabric-api:${rootProject.fabric_api_version}"
     modCompileOnly "maven.modrinth:jade:${rootProject.jade_fabric_version}"
+    // Litematica and Carry On (gtnharch.compat, gtnharch.mixin: only used when they are installed)
+    modCompileOnly("maven.modrinth:litematica:${rootProject.litematica_version}") { transitive = false }
+    modCompileOnly("maven.modrinth:malilib:${rootProject.malilib_version}") { transitive = false }
+    modCompileOnly("maven.modrinth:carry-on:${rootProject.carryon_fabric_version}") { transitive = false }
+    // -Plitematic, -Pcarryon: test the dev client with them
+    if (project.hasProperty('litematic')) {
+        modLocalRuntime("maven.modrinth:litematica:${rootProject.litematica_version}") { transitive = false }
+        modLocalRuntime("maven.modrinth:malilib:${rootProject.malilib_version}") { transitive = false }
+    }
+    if (project.hasProperty('carryon')) {
+        modLocalRuntime("maven.modrinth:carry-on:${rootProject.carryon_fabric_version}") { transitive = false }
+    }
+    // -Pjade: test the dev client with Jade
+    if (project.hasProperty('jade')) {
+        modLocalRuntime "maven.modrinth:jade:${rootProject.jade_fabric_version}"
+    }
+    // JEI API (compat in gtnharch.compat.JeiCompat, only used when JEI is installed)
+    modCompileOnly "maven.modrinth:jei:${rootProject.jei_fabric_version}"
+    // -Pjei: test the dev client with JEI
+    if (project.hasProperty('jei')) {
+        modLocalRuntime "maven.modrinth:jei:${project.jei ?: rootProject.jei_fabric_run}"
+    }
     // -Psodium: test the dev client with Sodium (0.6+ draws Fabric Rendering API models itself)
-    if (project.hasProperty('sodium')) {
+    // -Pshaders: with Iris too (put a shader pack in run/shaderpacks)
+    if (project.hasProperty('shaders')) {
+        modLocalRuntime 'maven.modrinth:iris:1.8.8+1.21.1-fabric'
+        // the libraries in Iris's jar (META-INF/jars), which the dev client does not load by itself: -Pirislibs=<folder>
+        if (project.hasProperty('irislibs')) {
+            localRuntime fileTree(dir: project.irislibs, include: '*.jar', exclude: 'fabric-*')
+        }
+    }
+    if (project.hasProperty('sodium') || project.hasProperty('shaders')) {
         modLocalRuntime 'maven.modrinth:sodium:mc1.21.1-0.6.13-fabric'
     }
 }

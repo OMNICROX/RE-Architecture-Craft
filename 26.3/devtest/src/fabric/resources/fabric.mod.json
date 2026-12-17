@@ -4,6 +4,6 @@
   "version": "1",
   "name": "RE:Architecture Craft dev test",
   "environment": "client",
-  "entrypoints": { "client": ["gtnharch.devtest.FabricDevTest"] },
+  "entrypoints": { "client": ["gtnharch.devtest.FabricDevTest"], "jei_mod_plugin": ["gtnharch.devtest.JeiTest"] },
   "depends": { "gtnh_arch": "*" }
 }

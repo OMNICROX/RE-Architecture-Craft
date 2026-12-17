@@ -12,9 +12,10 @@
   "entrypoints": {
     "main": ["gtnharch.fabric.FabricGtnhArch"],
     "client": ["gtnharch.fabric.client.FabricGtnhArchClient"],
-    "jade": ["gtnharch.fabric.client.JadeCompat"]
+    "jade": ["gtnharch.compat.JadeCompat"],
+    "jei_mod_plugin": ["gtnharch.compat.JeiCompat"]
   },
-  "mixins": ["gtnh_arch.mixins.json"],
+  "mixins": ["gtnh_arch.mixins.json", "gtnh_arch.glow.mixins.json", "gtnh_arch.iris.mixins.json", "gtnh_arch.worlds.mixins.json", "gtnh_arch.buildingwands.mixins.json", "gtnh_arch.effortless.mixins.json", "gtnh_arch.litematica.mixins.json", "gtnh_arch.notenoughwands.mixins.json", "gtnh_arch.voxy.mixins.json"],
   "accessWidener": "gtnh_arch.accesswidener",
   "depends": {
     "fabricloader": ">=0.18.0",

@@ -36,6 +36,14 @@ legacyForge {
 mixin {
     add sourceSets.main, "${rootProject.mod_id}.refmap.json"
     config "${rootProject.mod_id}.mixins.json"
+    config "${rootProject.mod_id}.bg2.mixins.json"
+    config "${rootProject.mod_id}.litematica.mixins.json"
+    config "${rootProject.mod_id}.glow.mixins.json"
+    config "${rootProject.mod_id}.botania.mixins.json"
+    config "${rootProject.mod_id}.ultimine.mixins.json"
+    config "${rootProject.mod_id}.notenoughwands.mixins.json"
+    config "${rootProject.mod_id}.buildingwands.mixins.json"
+    config "${rootProject.mod_id}.wands.mixins.json"
 }
 
 dependencies {
@@ -44,6 +52,74 @@ dependencies {
     modCompileOnly "maven.modrinth:embeddium:${rootProject.embeddium_version}"
     modCompileOnly "maven.modrinth:oculus:${rootProject.oculus_version}"
     modCompileOnly "maven.modrinth:jade:${rootProject.jade_forge_version}"
+    // -Pjade: test the dev client with Jade
+    if (project.hasProperty('jade')) {
+        modRuntimeOnly "maven.modrinth:jade:${rootProject.jade_forge_version}"
+    }
+    // -Pshaders: test the dev client with Embeddium + Oculus (put a shader pack in run/shaderpacks); -Pembeddium: Embeddium alone
+    if (project.hasProperty('shaders') || project.hasProperty('embeddium')) {
+        modRuntimeOnly "maven.modrinth:embeddium:${rootProject.embeddium_version}"
+    }
+    if (project.hasProperty('shaders')) {
+        modRuntimeOnly "maven.modrinth:oculus:${rootProject.oculus_version}"
+    }
+    // JEI API (compat in gtnharch.compat.JeiCompat, only used when JEI is installed)
+    modCompileOnly "maven.modrinth:jei:${rootProject.jei_forge_version}"
+    // -Pjei: test the dev client with JEI
+    if (project.hasProperty('jei')) {
+        modRuntimeOnly "maven.modrinth:jei:${project.jei ?: rootProject.jei_forge_run}"
+        modRuntimeOnly "maven.modrinth:mezzconfig:${rootProject.mezzconfig_forge_version}"
+    }
+    // Create (compat in gtnharch.forge.CreateCompat, only used when it is installed)
+    modCompileOnly("maven.modrinth:create:${rootProject.create_version}") { transitive = false }
+    // -Pcreate: test the dev client with Create
+    if (project.hasProperty('create')) {
+        modRuntimeOnly "maven.modrinth:create:${rootProject.create_version}"
+    }
+    // Building Gadgets 2 (compat in gtnharch.forge.bg2, only used when it is installed)
+    modCompileOnly "curse.maven:building-gadgets-298187:${rootProject.building_gadgets_file}"
+    // -Pbg2: test the dev client with Building Gadgets 2
+    if (project.hasProperty('bg2')) {
+        modRuntimeOnly "curse.maven:building-gadgets-298187:${project.bg2 ?: rootProject.building_gadgets_file}"
+    }
+    // Forgematica and Carry On (gtnharch.compat, gtnharch.mixin: only used when they are installed)
+    modCompileOnly("maven.modrinth:forgematica:${rootProject.forgematica_version}") { transitive = false }
+    modCompileOnly("maven.modrinth:mafglib:${rootProject.mafglib_version}") { transitive = false }
+    modCompileOnly("maven.modrinth:carry-on:${rootProject.carryon_forge_version}") { transitive = false }
+    // -Plitematic, -Pcarryon: test the dev client with them
+    if (project.hasProperty('litematic')) {
+        modRuntimeOnly("maven.modrinth:forgematica:${rootProject.forgematica_version}") { transitive = false }
+        modRuntimeOnly("maven.modrinth:mafglib:${rootProject.mafglib_version}") { transitive = false }
+    }
+    if (project.hasProperty('carryon')) {
+        modRuntimeOnly("maven.modrinth:carry-on:${rootProject.carryon_forge_version}") { transitive = false }
+    }
+    // -Pbotania, -Pultimine, -Pnew (Not Enough Wands), -Pwandsmod (Building Wands), -Peffortless: test the dev client with them
+    if (project.hasProperty('botania')) {
+        modRuntimeOnly 'maven.modrinth:botania:npY4sRWF'
+        modRuntimeOnly 'maven.modrinth:patchouli:94dtOLgZ'
+        modRuntimeOnly 'maven.modrinth:curios:IPQlZkz1'
+    }
+    if (project.hasProperty('ultimine')) {
+        modRuntimeOnly('dev.ftb.mods:ftb-ultimine-forge:2001.1.8') { transitive = false }
+        modRuntimeOnly('dev.ftb.mods:ftb-library-forge:2001.2.13') { transitive = false }
+        modRuntimeOnly 'maven.modrinth:architectury-api:1MKTLiiG'
+    }
+    if (project.hasProperty('new')) {
+        modRuntimeOnly 'maven.modrinth:not-enough-wands:DKloR4UF'
+        modRuntimeOnly 'maven.modrinth:mcjtylib:SsRjAEiL'
+    }
+    if (project.hasProperty('wandsmod')) {
+        modRuntimeOnly 'maven.modrinth:building-wands:1IPjNzOj'
+        modRuntimeOnly 'maven.modrinth:cloth-config:XDxq18VI'
+    }
+    if (project.hasProperty('effortless')) {
+        modRuntimeOnly 'maven.modrinth:effortless-building:VczKVetv'
+    }
+    // -Pwand: test the dev client with a construction wand, or another of its family (-Pwand=maven.modrinth:construction-sticks:<version id>)
+    if (project.hasProperty('wand')) {
+        modRuntimeOnly(project.wand ?: rootProject.construction_wand) { transitive = false }
+    }
     annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
 }
 
@@ -55,5 +131,5 @@ processResources {
 
 jar {
     manifest { attributes 'Implementation-Title': rootProject.mod_id, 'Implementation-Version': project.version,
-            'MixinConfigs': "${rootProject.mod_id}.mixins.json" }
+            'MixinConfigs': ['', '.bg2', '.litematica', '.glow', '.botania', '.ultimine', '.notenoughwands', '.buildingwands', '.wands'].collect { "${rootProject.mod_id}${it}.mixins.json" }.join(',') }
 }

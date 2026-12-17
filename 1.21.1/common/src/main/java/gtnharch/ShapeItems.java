@@ -28,6 +28,12 @@ public final class ShapeItems {
    }
 
    public static ItemStack fromData(ShapeData var0, boolean var1) {
+      int[] boxes = var0.shape() == 202 ? CarpGen.parse(var0.extra()) : null;
+      if (boxes != null && boxes.length == 7) {
+         // a single piece is the same item as before it was placed (Cover, Strip, ...)
+         return Detail.pieceItem(boxes, 0, var0);
+      }
+
       ItemStack var2 = shape(var0.shape(), var0.base(), 1, var1);
       CompoundTag tag = StackTag.get(var2);
       CompoundTag var3 = tag.getCompound("BlockEntityTag");
@@ -64,7 +70,9 @@ public final class ShapeItems {
       if (var1 != null && var1.contains("BlockEntityTag")) {
          CompoundTag var2 = var1.getCompound("BlockEntityTag");
          if (var2.contains("Base")) {
-            return NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(), var2.getCompound("Base"));
+            // the block of a mod that is gone: the same as a placed shape of it
+            BlockState base = ShapeBE.readState(var2, "Base");
+            return base == null ? Blocks.STONE.defaultBlockState() : base;
          }
       }
 
@@ -74,10 +82,7 @@ public final class ShapeItems {
    public static BlockState secondaryOf(ItemStack var0) {
       CompoundTag var1 = StackTag.get(var0);
       if (var1 != null && var1.contains("BlockEntityTag")) {
-         CompoundTag var2 = var1.getCompound("BlockEntityTag");
-         if (var2.contains("Secondary")) {
-            return NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(), var2.getCompound("Secondary"));
-         }
+         return ShapeBE.readState(var1.getCompound("BlockEntityTag"), "Secondary");
       }
 
       return null;
@@ -90,34 +95,47 @@ public final class ShapeItems {
 
    public static String extraOf(ItemStack var0) {
       CompoundTag var1 = StackTag.get(var0);
-      if (var1 != null && var1.contains("BlockEntityTag")) {
-         CompoundTag var2 = var1.getCompound("BlockEntityTag");
-         if (var2.contains("Boxes")) {
-            int[] var3 = var2.getIntArray("Boxes");
-            StringBuilder var4 = new StringBuilder();
+      return var1 != null && var1.contains("BlockEntityTag") ? ShapeBE.readExtra(var1.getCompound("BlockEntityTag")) : "";
+   }
 
-            for (int var5 = 0; var5 < var3.length; var5++) {
-               if (var5 > 0) {
-                  var4.append(',');
-               }
-
-               var4.append(var3[var5]);
-            }
-
-            return var4.toString();
-         } else {
-            return var2.contains("Data") ? Integer.toString(var2.getInt("Data")) : "";
-         }
-      } else {
-         return "";
+   /** the shape a stack places, not turned yet; null for an item without any data */
+   public static ShapeData dataOf(ItemStack stack) {
+      if (StackTag.get(stack) == null || !StackTag.get(stack).contains("BlockEntityTag")) {
+         return null;
       }
+
+      BlockState base = baseOf(stack), sec = secondaryOf(stack);
+      return new ShapeData(shapeOf(stack), 0, 0, 0, 0, base, sec, extraOf(stack), panelsOf(stack));
+   }
+
+   /**
+    * The same shape of the same material, for mods that take one as payment. Whether it glows is a stroke of the Glow
+    * Brush and costs nothing, and a detail block is the same one whichever way round it stands.
+    */
+   public static boolean sameShape(ItemStack one, ItemStack other) {
+      if (!(one.getItem() instanceof ShapeItem) || !(other.getItem() instanceof ShapeItem)) {
+         return false;
+      }
+      ShapeData a = dataOf(one), b = dataOf(other);
+      if (a == null || b == null) {
+         return false;
+      }
+      for (int turns = b.shape() == 202 ? 4 : 1; turns > 0; turns--) {
+         if (a.upright().equals(b.upright())) {
+            return true;
+         }
+         b = b.clockwise();
+      }
+      return false;
    }
 
    public static BlockState claddingMaterial(ItemStack var0) {
       CompoundTag var1 = StackTag.get(var0);
-      return var1 != null && var1.contains("Material")
-         ? NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(), var1.getCompound("Material"))
-         : Blocks.OAK_PLANKS.defaultBlockState();
+      if (var1 != null && var1.contains("Material")) {
+         BlockState material = ShapeBE.readState(var1, "Material");
+         return material == null ? Blocks.STONE.defaultBlockState() : material;
+      }
+      return Blocks.OAK_PLANKS.defaultBlockState();
    }
 
    public static boolean glowOf(ItemStack var0) {

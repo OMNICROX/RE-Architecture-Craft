@@ -32,8 +32,10 @@ public final class ShapeRender {
             return true;
          } else {
             int var8 = var2.getLightEmission();
+            int limit = SoftGlow.limit(var0, var1, var2);
             boolean var9 = ArchLight.aoEnabled();
-            boolean var10 = ArchLight.shaderPackInUse();
+            boolean var10 = ShaderShading.active();
+            boolean ownAo = var10 && ShaderShading.separateAo();
             ArchLight.Sampler var11 = new ArchLight.Sampler(var0, var1, var8);
             ArchLight.Result var12 = new ArchLight.Result();
             int var13 = var1.getX();
@@ -42,8 +44,11 @@ public final class ShapeRender {
             int[] var16 = new int[8];
             java.util.Arrays.fill(var16, Integer.MIN_VALUE);
 
+            if (var10) {
+               CurveNormals.begin(part == 2);
+            }
             for (BakedQuad var18 : (Iterable<BakedQuad>) (Iterable) var7) {
-               if (part != 0 && var18.isShade() == (part == 2)) continue;
+               if (part != 0 && ShapeModels.glows(var18) != (part == 2)) continue;
                int[] var19 = var18.getVertices();
                float[] var20 = new float[4];
                float[] var21 = new float[4];
@@ -85,7 +90,7 @@ public final class ShapeRender {
                   }
                }
 
-               boolean var55 = !var18.isShade();
+               boolean var55 = ShapeModels.glows(var18), own = ShapeModels.sunk(var18);
                float var56 = 1.0F;
                float var45 = 1.0F;
                float var57 = 1.0F;
@@ -103,26 +108,35 @@ public final class ShapeRender {
                   }
                }
 
-               for (int var59 = 0; var59 < 4; var59++) {
+               // Iris and Oculus take a face's tangent from its first three vertices. Those of a triangle can be a line (it has
+               // one corner twice, QuadOrder says where): the face then starts at its other half, which is the same quad
+               int first = line(var20, var21, var22) ? 2 : 0;
+               if (var10) {
+                  CurveNormals.add(var19, first);
+               }
+               for (int i = 0; i < 4; i++) {
+                  int var59 = first + i & 3;
                   ArchLight.light(
                      var11,
-                     var9,
+                     var9 && !own,
                      var55,
                      var10,
-                     (double)((float)var13 + var20[var59]),
-                     (double)((float)var14 + var21[var59]),
-                     (double)((float)var15 + var22[var59]),
+                     own ? var13 + 0.5 : var13 + (var9 ? (double)var20[var59] : middle(var20)),
+                     own ? var14 + 0.5 : var14 + (var9 ? (double)var21[var59] : middle(var21)),
+                     own ? var15 + 0.5 : var15 + (var9 ? (double)var22[var59] : middle(var22)),
                      var35,
                      var37,
                      var39,
                      var12
                   );
-                  float var49 = var12.mul;
+                  // some packs want the soft corner shadows by themselves, in the place of the transparency
+                  float tone = ownAo ? 1.0F : var12.mul;
+                  int alpha = ownAo ? clamp(var12.mul) : 255;
                   var5.vertex((double)var20[var59], (double)var21[var59], (double)var22[var59])
-                     .color(clamp(var56 * var49), clamp(var45 * var49), clamp(var57 * var49), 255)
+                     .color(clamp(var56 * tone), clamp(var45 * tone), clamp(var57 * tone), alpha)
                      .uv(Float.intBitsToFloat(var19[var59 * 8 + 4]), Float.intBitsToFloat(var19[var59 * 8 + 5]))
                      .overlayCoords(OverlayTexture.NO_OVERLAY)
-                     .uv2(var12.light)
+                     .uv2(SoftGlow.apply(var12.light, limit))
                      .normal((float)var35, (float)var37, (float)var39)
                      .endVertex();
                }
@@ -131,6 +145,18 @@ public final class ShapeRender {
             return true;
          }
       }
+   }
+
+   /** without smooth lighting a face has one light, taken at its middle: a corner right on the edge of the block would look into the next one */
+   private static double middle(float[] c) {
+      return ((double)c[0] + c[1] + c[2] + c[3]) * 0.25;
+   }
+
+   /** whether the first three vertices span no area */
+   private static boolean line(float[] x, float[] y, float[] z) {
+      float ax = x[1] - x[0], ay = y[1] - y[0], az = z[1] - z[0], bx = x[2] - x[0], by = y[2] - y[0], bz = z[2] - z[0];
+      float cx = ay * bz - az * by, cy = az * bx - ax * bz, cz = ax * by - ay * bx;
+      return cx * cx + cy * cy + cz * cz < 1.0E-12F;
    }
 
    private static int clamp(float var0) {

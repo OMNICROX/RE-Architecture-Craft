@@ -1,0 +1,29 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "gtnharch.neoforge.mixin.bg2",
+  "plugin": "gtnharch.neoforge.mixin.Bg2Mixins",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "BG2DataMixin",
+    "BaseModeMixin",
+    "BuildingUtilsMixin",
+    "FakeRenderingWorldMixin",
+    "GadgetCopyPasteMixin",
+    "GadgetExchangerMixin",
+    "GadgetPickMixin",
+    "GadgetUtilsMixin",
+    "RenderBlockBEMixin",
+    "ServerBuildListMixin",
+    "ServerTickHandlerMixin",
+    "StatePosMixin",
+    "TemplateManagerMixin"
+  ],
+  "client": [
+    "RenderBlockBERMixin",
+    "VBORendererMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

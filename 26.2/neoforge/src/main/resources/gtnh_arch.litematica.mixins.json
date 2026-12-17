@@ -1,0 +1,23 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "gtnharch.mixin.litematica",
+  "plugin": "gtnharch.neoforge.mixin.LitematicaMixins",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "ChunkRendererSchematicVboMixin",
+    "EasyPlaceUtilsMixin",
+    "EntityUtilsMixin",
+    "ItemTypeMixin",
+    "MaterialCacheMixin",
+    "MaterialListHudRendererMixin",
+    "MaterialListUtilsMixin",
+    "TaskCountBlocksAreaMixin",
+    "TaskCountBlocksPlacementMixin",
+    "WorldRendererSchematicMixin",
+    "WorldUtilsMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

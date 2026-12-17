@@ -9,6 +9,10 @@ public class FabricDevTest implements ClientModInitializer {
       if (DevTest.enabled()) {
          DevTest.PAGE_HOOK = screen -> ((net.fabricmc.fabric.api.client.creativetab.v1.FabricCreativeModeInventoryScreen) screen)
             .switchToPage(((net.fabricmc.fabric.api.client.creativetab.v1.FabricCreativeModeInventoryScreen) screen).getPage(gtnharch.GtnhArch.TAB.get()));
+         if ("claims".equals(System.getenv("GTNH_ARCH_DEVTEST"))) {
+            ClaimTest.fakePlayer = net.fabricmc.fabric.api.entity.FakePlayer::get;
+            ClaimTest.listenOnFabric();
+         }
          ClientTickEvents.END_CLIENT_TICK.register(mc -> DevTest.tick());
       }
    }

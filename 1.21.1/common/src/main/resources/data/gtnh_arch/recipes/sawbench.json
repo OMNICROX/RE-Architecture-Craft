@@ -1,1 +1,0 @@
-{"type": "minecraft:crafting_shaped", "pattern": ["I*I", "/0/", "/_/"], "key": {"I": {"item": "minecraft:iron_ingot"}, "*": {"item": "gtnh_arch:sawblade"}, "/": {"item": "minecraft:stick"}, "_": {"tag": "minecraft:wooden_pressure_plates"}, "0": {"item": "gtnh_arch:large_pulley"}}, "result": {"item": "gtnh_arch:sawbench", "count": 1}}

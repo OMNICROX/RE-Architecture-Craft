@@ -74,8 +74,9 @@ public class ShapeItemModel implements ItemModel {
          identity = "sawbench";
       } else {
          Key key = "cladding".equals(this.kind)
-            ? new Key(60, ShapeItems.claddingMaterial(item), null, "", gtnharch.Panels.NONE)
-            : new Key(ShapeItems.shapeOf(item), ShapeItems.baseOf(item), ShapeItems.secondaryOf(item), ShapeItems.extraOf(item), ShapeItems.panelsOf(item));
+            ? new Key(60, ShapeItems.claddingMaterial(item), null, "", gtnharch.Panels.NONE, false)
+            : new Key(ShapeItems.shapeOf(item), ShapeItems.baseOf(item), ShapeItems.secondaryOf(item), ShapeItems.extraOf(item), ShapeItems.panelsOf(item),
+               ShapeModels.dark(ShapeItems.baseOf(item), ShapeItems.secondaryOf(item), ShapeItems.panelsOf(item), ShapeItems.glowOf(item)));
          if (CACHE.size() > 4000) {
             CACHE.clear();
          }
@@ -90,6 +91,12 @@ public class ShapeItemModel implements ItemModel {
       layer.setLocalTransform(this.transformation);
       this.properties.applyToLayer(layer, displayContext);
       layer.setQuads(e.quads);
+      if (!"sawbench".equals(this.kind)) {
+         // leaves and the like: tint index n is material slot n
+         for (int slot = 0; slot < 8; slot++) {
+            layer.tintLayers().add(ShapeModels.itemColor(item, slot));
+         }
+      }
       if (e.animated) {
          output.setAnimated();
       }
@@ -102,6 +109,9 @@ public class ShapeItemModel implements ItemModel {
       ShapeModels.MatInfo[] info = new ShapeModels.MatInfo[8];
       for (int i = 0; i < 8; i++) {
          info[i] = mats[i] == null ? null : ShapeModels.mat(mats[i]);
+         if (k.dark() && info[i] != null) {
+            info[i] = info[i].unlit();
+         }
       }
       List<BakedQuad> quads = new ArrayList<>();
       for (Mesh.Face face : mesh.faces) {
@@ -109,16 +119,16 @@ public class ShapeItemModel implements ItemModel {
          int n = face.count();
          if (n != 3 && n != 4) {
             for (int i = 1; i + 1 < n; i++) {
-               quads.add(ShapeModels.quad(face, new int[]{0, i, i + 1, i + 1}, info[fm], -1));
+               quads.add(ShapeModels.quad(face, new int[]{0, i, i + 1, i + 1}, info[fm], fm));
             }
          } else {
-            quads.add(ShapeModels.quad(face, new int[]{0, 1, 2, n == 4 ? 3 : 2}, info[fm], -1));
+            quads.add(ShapeModels.quad(face, new int[]{0, 1, 2, n == 4 ? 3 : 2}, info[fm], fm));
          }
       }
       return Entry.of(quads);
    }
 
-   public static record Key(int shape, BlockState base, BlockState sec, String extra, gtnharch.Panels panels) {
+   public static record Key(int shape, BlockState base, BlockState sec, String extra, gtnharch.Panels panels, boolean dark) {
    }
 
    record Entry(ItemQuads quads, Supplier<Vector3fc[]> extents, boolean animated) {

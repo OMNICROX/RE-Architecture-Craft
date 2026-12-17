@@ -33,7 +33,7 @@ import net.minecraft.world.level.block.state.BlockState;
  */
 public class FabricShapeModel implements BakedModel, FabricBakedModel {
    private final BakedModel fallback;
-   /** [render type][emissive][ambient occlusion] */
+   /** [render type][0 = shaded by the renderer, with ambient occlusion; 1 = the same without; 2 = brings its shading along; 3 = emissive] */
    private final Map<RenderType, RenderMaterial[]> materials = new java.util.concurrent.ConcurrentHashMap<>();
 
    public FabricShapeModel(BakedModel fallback) {
@@ -51,40 +51,28 @@ public class FabricShapeModel implements BakedModel, FabricBakedModel {
       if (key == null) {
          return;
       }
+      gtnharch.client.SoftGlow.begin(level, pos, state);
       QuadEmitter emitter = ctx.getEmitter();
       for (Map.Entry<RenderType, List<BakedQuad>> e : ShapeModels.quads(key).entrySet()) {
          RenderMaterial[] mats = this.materials.computeIfAbsent(e.getKey(), FabricShapeModel::materials);
          for (BakedQuad quad : e.getValue()) {
-            boolean emissive = !quad.isShade();
-            // Forge keeps ambient occlusion off for sloped faces; vanilla quads have no flag, so it is worked out here
-            boolean ao = !emissive && axisAligned(quad);
-            emitter.fromVanilla(quad, mats[(emissive ? 2 : 0) + (ao ? 1 : 0)], null);
+            emitter.fromVanilla(quad, mats[ShapeModels.glows(quad) ? 3 : !quad.isShade() ? 2 : ShapeModels.smooth(quad) ? 0 : 1], null);
             emitter.emit();
          }
       }
+      gtnharch.client.SoftGlow.end();
    }
 
    private static RenderMaterial[] materials(RenderType type) {
       Renderer renderer = RendererAccess.INSTANCE.getRenderer();
       RenderMaterial[] out = new RenderMaterial[4];
       for (int i = 0; i < 4; i++) {
-         boolean emissive = i >= 2;
-         boolean ao = (i & 1) == 1;
          MaterialFinder f = renderer.materialFinder().blendMode(BlendMode.fromRenderLayer(type));
-         f.ambientOcclusion(ao ? TriState.DEFAULT : TriState.FALSE);
-         if (emissive) {
-            f.emissive(true).disableDiffuse(true);
-         }
+         // said outright: left to the renderer, a shape with its glow on would lose the soft shadows on its other materials
+         f.ambientOcclusion(i == 0 ? TriState.TRUE : TriState.FALSE).disableDiffuse(i >= 2).emissive(i == 3);
          out[i] = f.find();
       }
       return out;
-   }
-
-   /** the quad's normal (packed into the vertex data) points along an axis */
-   static boolean axisAligned(BakedQuad quad) {
-      int n = quad.getVertices()[7];
-      int x = Math.abs((byte) (n & 0xFF)), y = Math.abs((byte) (n >> 8 & 0xFF)), z = Math.abs((byte) (n >> 16 & 0xFF));
-      return Math.max(x, Math.max(y, z)) >= 126;
    }
 
    @Override

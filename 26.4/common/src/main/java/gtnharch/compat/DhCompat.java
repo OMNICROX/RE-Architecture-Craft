@@ -20,7 +20,16 @@ public final class DhCompat {
    private DhCompat() {
    }
 
-   public static void init() {
+   /** call when Distant Horizons is installed; a version with another API (before 2.3.5, or a future one) only loses the far view */
+   public static void tryInit() {
+      try {
+         init();
+      } catch (LinkageError | RuntimeException e) {
+         org.slf4j.LoggerFactory.getLogger("gtnh_arch").warn("This version of Distant Horizons is not supported, shapes show as stone in the distance: {}", e.toString());
+      }
+   }
+
+   private static void init() {
       if (System.getenv("GTNH_ARCH_NO_LODCOMPAT") != null) {
          return; // dev comparison runs
       }

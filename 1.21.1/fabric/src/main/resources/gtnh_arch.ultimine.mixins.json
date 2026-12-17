@@ -1,0 +1,13 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "gtnharch.fabric.mixin.ultimine",
+  "plugin": "gtnharch.fabric.mixin.UltimineMixins",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "ShapeContextMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

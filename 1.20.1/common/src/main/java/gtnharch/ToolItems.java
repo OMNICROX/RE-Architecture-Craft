@@ -41,6 +41,9 @@ public final class ToolItems {
             return InteractionResult.PASS;
          } else {
             if (!var2.isClientSide) {
+               if (!gtnharch.platform.Platform.allowed(var2, var1.getClickedPos(), var2.getBlockState(var1.getClickedPos()), var1.getPlayer())) {
+                  return InteractionResult.FAIL;
+               }
                ShapeData var12 = var3.data();
                int var5 = Placement.zoneHit(var1.getClickedFace().get3DDataValue(), ToolItems.hit(var1));
                if (var1.getPlayer() != null && var1.getPlayer().isShiftKeyDown() && Panels.allowed(var12.shape()) && !var12.panels().isEmpty()) {
@@ -52,7 +55,7 @@ public final class ToolItems {
                   int var6 = var12.disc() ^ 1 << var5;
                   var3.setData(new ShapeData(var12.shape(), var12.side(), var12.turn(), var12.offX(), var6, var12.base(), var12.sec(), var12.extra(), var12.panels()));
                   BlockPos var7 = var1.getClickedPos().relative(Direction.from3DDataValue(var5));
-                  if (var2.getBlockEntity(var7) instanceof ShapeBE var8) {
+                  if (var2.getBlockEntity(var7) instanceof ShapeBE var8 && gtnharch.platform.Platform.allowed(var2, var7, var2.getBlockState(var7), var1.getPlayer())) {
                      ShapeData var13 = var8.data();
                      int var10 = 1 << (var5 ^ 1);
                      int var11 = (var6 & 1 << var5) != 0 ? var13.disc() | var10 : var13.disc() & ~var10;
@@ -68,7 +71,8 @@ public final class ToolItems {
                   var3.setData(var12.withPanels(var12.panels().with(face, null)));
                   // the light came off with the panel
                   ShapeBlock.lightGone(var2, var1.getClickedPos());
-               } else if (var12.sec() != null) {
+               } else if (var12.shape() != 202 && var12.sec() != null) {
+                  // (a detail block's second material belongs to its pieces, it does not come off)
                   if (var1.getPlayer() == null || !var1.getPlayer().getAbilities().instabuild) {
                      Block.popResource(var2, var1.getClickedPos(), ShapeItems.cladding(var12.sec(), 1));
                   }
@@ -97,6 +101,9 @@ public final class ToolItems {
          } else {
             boolean var4 = var1.getPlayer() == null || !var1.getPlayer().isShiftKeyDown();
             if (!var2.isClientSide && var3.getValue(ShapeBlock.GLOW) != var4) {
+               if (!gtnharch.platform.Platform.allowed(var2, var1.getClickedPos(), var3, var1.getPlayer())) {
+                  return InteractionResult.FAIL;
+               }
                var2.setBlock(var1.getClickedPos(), var3.setValue(ShapeBlock.GLOW, Boolean.valueOf(var4)), 3);
             }
 
@@ -116,6 +123,9 @@ public final class ToolItems {
             return InteractionResult.PASS;
          } else {
             if (!var1.getLevel().isClientSide) {
+               if (!gtnharch.platform.Platform.allowed(var1.getLevel(), var1.getClickedPos(), var1.getLevel().getBlockState(var1.getClickedPos()), var1.getPlayer())) {
+                  return InteractionResult.FAIL;
+               }
                ShapeData var8 = var2.data();
                int var4 = var8.side();
                int var5 = var8.turn();

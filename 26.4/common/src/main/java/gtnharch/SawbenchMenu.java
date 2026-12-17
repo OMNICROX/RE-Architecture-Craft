@@ -182,7 +182,8 @@ public class SawbenchMenu extends AbstractContainerMenu {
       }
    }
 
-   void updateResult() {
+   /** what the bench makes of the material in it now */
+   private ItemStack sawn() {
       ItemStack var1 = ItemStack.EMPTY;
       if (this.isDetail()) {
          ItemStack var6 = this.material.getItem(0);
@@ -191,9 +192,6 @@ public class SawbenchMenu extends AbstractContainerMenu {
             BlockState var11 = var8.getBlock().defaultBlockState();
             var1 = Detail.stack(var7, var11, this.resultMultiple());
          }
-
-         this.result.setItem(0, var1);
-         this.broadcastChanges();
       } else {
          int var2 = this.selectedShape();
          ItemStack var3 = this.material.getItem(0);
@@ -209,16 +207,43 @@ public class SawbenchMenu extends AbstractContainerMenu {
                var1 = ShapeItems.shape(var2, var9, ShapeTable.MADE[var2], emitsLight(var9));
             }
          }
-
-         this.result.setItem(0, var1);
-         this.broadcastChanges();
       }
+
+      return var1;
+   }
+
+   void updateResult() {
+      this.result.setItem(0, this.sawn());
+      super.broadcastChanges();
+   }
+
+   /** the bench is everybody's: another player may have taken the material or picked another shape */
+   @Override
+   public void broadcastChanges() {
+      if (this.be != null) {
+         this.result.setItem(0, this.sawn());
+      }
+
+      super.broadcastChanges();
+   }
+
+   /** a double click gathers what lies around, it does not saw */
+   @Override
+   public boolean canTakeItemForPickAll(ItemStack stack, Slot slot) {
+      return slot.container != this.result && super.canTakeItemForPickAll(stack, slot);
    }
 
    @Override
    public void slotsChanged(Container var1) {
       super.slotsChanged(var1);
       this.updateResult();
+   }
+
+   /** the material is the bench's own: another player may have taken it since this menu worked out its result */
+   @Override
+   public void clicked(int slot, int button, net.minecraft.world.inventory.ContainerInput type, Player player) {
+      this.updateResult();
+      super.clicked(slot, button, type, player);
    }
 
    @Override
@@ -266,6 +291,11 @@ public class SawbenchMenu extends AbstractContainerMenu {
             } else {
                var3.onQuickCraft(var4, var5);
                var3.onTake(var1, var4);
+               if (!var4.isEmpty()) {
+                  // only a part of it fitted into the inventory
+                  var1.drop(var4, false, net.minecraft.util.Prediction.PREDICTED);
+               }
+
                return var5;
             }
          } else {
@@ -290,6 +320,6 @@ public class SawbenchMenu extends AbstractContainerMenu {
 
    @Override
    public boolean stillValid(Player var1) {
-      return this.be == null || var1.distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(this.be.getBlockPos())) < 64.0;
+      return this.be == null || !this.be.isRemoved() && var1.distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(this.be.getBlockPos())) < 64.0;
    }
 }

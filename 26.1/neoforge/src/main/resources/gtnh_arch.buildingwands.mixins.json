@@ -1,0 +1,13 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "gtnharch.neoforge.mixin.buildingwands",
+  "plugin": "gtnharch.neoforge.mixin.BuildingWandsMixins",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "WandsConfigMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

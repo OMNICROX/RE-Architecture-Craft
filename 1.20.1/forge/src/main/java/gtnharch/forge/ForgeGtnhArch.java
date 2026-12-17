@@ -41,7 +41,7 @@ public class ForgeGtnhArch {
       Platform.HOLDER.set(new ForgePlatform());
       GtnhArch.init(new ForgeRegistrar(), ForgeShapeBlock::new, ForgeShapeBE::new);
       if (gtnharch.platform.Platform.get().isModLoaded("distanthorizons")) {
-         gtnharch.compat.DhCompat.init();
+         gtnharch.compat.DhCompat.tryInit();
       }
       IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();
       BLOCKS.register(bus);
@@ -49,6 +49,9 @@ public class ForgeGtnhArch {
       BES.register(bus);
       MENUS.register(bus);
       TABS.register(bus);
+      if (gtnharch.platform.Platform.get().isModLoaded("create")) {
+         bus.addListener((net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent e) -> e.enqueueWork(() -> CreateCompat.init()));
+      }
       ModLoadingContext.get().registerConfig(ModConfig.Type.CLIENT, ForgeArchConfig.SPEC);
       ArchConfig.setSource(ForgeArchConfig.INSTANCE);
    }
@@ -99,6 +102,28 @@ public class ForgeGtnhArch {
       @Override
       public boolean isModLoaded(String modId) {
          return ModList.get().isLoaded(modId);
+      }
+
+      @Override
+      public String modVersion(String modId) {
+         return ModList.get().getModContainerById(modId).map(mod -> mod.getModInfo().getVersion().toString()).orElse(null);
+      }
+
+      @Override
+      public int modCount() {
+         return ModList.get().size();
+      }
+
+      @Override
+      public String loader() {
+         return "Forge " + this.modVersion("forge");
+      }
+
+      @Override
+      public boolean mayPlace(net.minecraft.world.level.Level level, BlockPos pos, net.minecraft.world.level.block.state.BlockState state, Player player) {
+         // a block put into an empty place is asked about by the game when the item has been used
+         return !level.getBlockState(pos).is(GtnhArch.SHAPE.get())
+            || !net.minecraftforge.event.ForgeEventFactory.onBlockPlace(player, net.minecraftforge.common.util.BlockSnapshot.create(level.dimension(), level, pos), net.minecraft.core.Direction.UP);
       }
 
       @Override

@@ -12,17 +12,18 @@
   "entrypoints": {
     "main": ["gtnharch.fabric.FabricGtnhArch"],
     "client": ["gtnharch.fabric.client.FabricGtnhArchClient"],
-    "jade": ["gtnharch.fabric.client.JadeCompat"]
+    "jade": ["gtnharch.compat.JadeCompat"],
+    "jei_mod_plugin": ["gtnharch.compat.JeiCompat"]
   },
-  "mixins": ["gtnh_arch.mixins.json"],
+  "mixins": ["gtnh_arch.mixins.json", "gtnh_arch.glow.mixins.json", "gtnh_arch.iris.mixins.json", "gtnh_arch.botania.mixins.json", "gtnh_arch.ultimine.mixins.json", "gtnh_arch.buildingwands.mixins.json", "gtnh_arch.litematica.mixins.json"],
   "accessWidener": "gtnh_arch.accesswidener",
   "depends": {
     "fabricloader": ">=0.15.0",
-    "fabric-api": "*",
-    "minecraft": "~1.20.1",
+    "fabric-api": ">=0.86.0",
+    "minecraft": "1.20.1",
     "java": ">=17"
   },
-  "recommends": {
+  "suggests": {
     "indium": "*"
   },
   "custom": {

@@ -125,7 +125,7 @@ public final class Placement {
    }
 
    public static String profileGlobal(int var0, int var1, int var2, int var3) {
-      M3 var4 = M3.SIDE_TURN[var1][var2];
+      M3 var4 = M3.SIDE_TURN[Math.floorMod(var1, 6)][Math.floorMod(var2, 4)];
       V3 var5 = dirVec(var3);
       int var6 = var4.imul(var5.x, var5.y, var5.z).facing();
       return profileLocal(var0, var6);

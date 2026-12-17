@@ -96,6 +96,12 @@ public class SawbenchBlock extends BaseEntityBlock {
       );
    }
 
+   /** asked for a spectator only, whose screen could not be opened without knowing where the bench is: there is nothing to see in it */
+   @Override
+   protected net.minecraft.world.MenuProvider getMenuProvider(BlockState state, Level level, BlockPos pos) {
+      return null;
+   }
+
    static double cl(double var0) {
       return Math.max(0.0, Math.min(1.0, var0));
    }

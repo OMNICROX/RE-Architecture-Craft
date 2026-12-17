@@ -2,6 +2,7 @@ package gtnharch.neoforge.client;
 
 import gtnharch.ShapeBE;
 import gtnharch.client.ShapeModels;
+import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
@@ -14,7 +15,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
 
-/** The shape block's model on NeoForge: the shared quads of the shape at the position, as one part. */
+/** The shape block's model on NeoForge: the shared quads of the shape at the position, smoothly lit ones and the others as two parts. */
 public class NeoShapeModel implements BlockStateModel {
    final BlockStateModel fallback;
 
@@ -40,7 +41,25 @@ public class NeoShapeModel implements BlockStateModel {
          this.fallback.collectParts(random, parts);
          return;
       }
-      parts.add(new Part(ShapeModels.quads(key), ShapeModels.mat(key.base()).sprite()));
+      ShapeModels.Baked baked = ShapeModels.quads(key);
+      Material.Baked particle = new Material.Baked(ShapeModels.mat(key.base()).sprite(), false);
+      int flat = baked.flat().cardinality();
+      if (flat == 0 || flat == baked.quads().size()) {
+         parts.add(new Part(baked.quads(), flat == 0, particle, baked.flags()));
+         return;
+      }
+      // NeoForge reads the flag of each quad, Sodium only that of the part. Smooth first: NeoForge takes the block's from there
+      for (boolean smooth : new boolean[]{true, false}) {
+         List<BakedQuad> quads = new ArrayList<>();
+         int flags = 0;
+         for (int i = 0; i < baked.quads().size(); i++) {
+            if (baked.flat().get(i) != smooth) {
+               quads.add(baked.quads().get(i));
+               flags |= baked.quads().get(i).materialInfo().flags();
+            }
+         }
+         parts.add(new Part(quads, smooth, particle, flags));
+      }
    }
 
    @Override
@@ -67,25 +86,15 @@ public class NeoShapeModel implements BlockStateModel {
       return flags < 0 ? this.fallback.materialFlags() : flags;
    }
 
-   record Part(ShapeModels.Baked baked, net.minecraft.client.renderer.texture.TextureAtlasSprite particle) implements BlockStateModelPart {
+   record Part(List<BakedQuad> quads, boolean smooth, Material.Baked particleMaterial, int materialFlags) implements BlockStateModelPart {
       @Override
       public List<BakedQuad> getQuads(@Nullable Direction direction) {
-         return direction == null ? this.baked.quads() : List.of();
+         return direction == null ? this.quads : List.of();
       }
 
       @Override
       public boolean useAmbientOcclusion() {
-         return true;
-      }
-
-      @Override
-      public Material.Baked particleMaterial() {
-         return new Material.Baked(this.particle, false);
-      }
-
-      @Override
-      public int materialFlags() {
-         return this.baked.flags();
+         return this.smooth;
       }
    }
 }

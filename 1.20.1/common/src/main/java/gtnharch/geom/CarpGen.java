@@ -267,6 +267,24 @@ public final class CarpGen {
       }
    }
 
+   /** the cells (16 x 16 x 16, by their centres) a slope fills */
+   static java.util.BitSet filled(int code) {
+      java.util.BitSet out = new java.util.BitSet();
+      List<double[][]> pieces = slopePieces(code);
+      for (int i = 0; i < 4096; i++) {
+         V3 p = new V3((i / 256 + 0.5) / 16.0, (i / 16 % 16 + 0.5) / 16.0, (i % 16 + 0.5) / 16.0);
+         boolean in = pieces == null;
+         for (int n = 0; !in && n < pieces.size(); n++) {
+            in = true;
+            for (double[] plane : pieces.get(n)) {
+               in &= ev(plane, p) <= 1.0E-9;
+            }
+         }
+         out.set(i, in);
+      }
+      return out;
+   }
+
    public static void collapsible(int var0, Mesh var1) {
       double var2 = depth(var0, 18);
       double var4 = depth(var0, 13);
@@ -320,7 +338,7 @@ public final class CarpGen {
    }
 
    public static void boxes(int[] var0, Mesh var1) {
-      for (byte var2 = 0; var2 + 6 < var0.length; var2 += 7) {
+      for (int var2 = 0; var2 + 6 < var0.length; var2 += 7) {
          double[][] var3 = new double[][]{
             {1.0, 0.0, 0.0, (double)var0[var2 + 3] / 16.0},
             {-1.0, 0.0, 0.0, (double)(-var0[var2]) / 16.0},
@@ -374,7 +392,7 @@ public final class CarpGen {
                var18 = Math.max(var18, var0.pos[var20 * 3 + var11]);
             }
 
-            for (byte var27 = 0; var27 + 6 < var1.length; var27 += 7) {
+            for (int var27 = 0; var27 + 6 < var1.length; var27 += 7) {
                if (var27 != var2 && var1[var27 + 6] == var1[var2 + 6]) {
                   double var21 = (double)var1[var27 + var4] / 16.0;
                   double var23 = (double)var1[var27 + var4 + 3] / 16.0;
@@ -400,7 +418,7 @@ public final class CarpGen {
       ArrayList var2 = new ArrayList();
       int[] var3 = parse(var1);
       if (var0 == 202) {
-         for (byte var4 = 0; var4 + 6 < var3.length; var4 += 7) {
+         for (int var4 = 0; var4 + 6 < var3.length; var4 += 7) {
             var2.add(
                new double[]{
                   (double)var3[var4] / 16.0,
@@ -513,6 +531,29 @@ public final class CarpGen {
       }
 
       return var2;
+   }
+
+   private static final int MOST_BOXES = 4096;
+
+   /** the boxes of a detail block as they can be: inside of the block, with their corners the right way round; a whole block when none is left */
+   public static String tidy(int[] boxes) {
+      StringBuilder out = new StringBuilder();
+      // more cannot lie side by side in a block; data from outside could ask for any number of them
+      java.util.Set<String> seen = new java.util.HashSet<>();
+      for (int i = 0; i + 6 < boxes.length && seen.size() < MOST_BOXES; i += 7) {
+         int[] b = new int[6];
+         for (int k = 0; k < 6; k++) {
+            b[k] = Math.max(0, Math.min(16, boxes[i + k]));
+         }
+         if (b[0] < b[3] && b[1] < b[4] && b[2] < b[5] && seen.add(java.util.Arrays.toString(b))) {
+            out.append(out.length() == 0 ? "" : ",");
+            for (int n : b) {
+               out.append(n).append(',');
+            }
+            out.append(boxes[i + 6] == 1 ? 1 : 0);
+         }
+      }
+      return out.length() == 0 ? "0,0,0,16,16,16,0" : out.toString();
    }
 
    public static int[] parse(String var0) {

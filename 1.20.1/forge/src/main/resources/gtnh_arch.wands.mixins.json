@@ -1,0 +1,22 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "gtnharch.forge.mixin.wands",
+  "plugin": "gtnharch.forge.mixin.WandMixins",
+  "compatibilityLevel": "JAVA_17",
+  "mixins": [
+    "DestroySnapshotMixin",
+    "ExchangeJobMixin",
+    "ExchangeSelectMixin",
+    "ExchangeSnapshotMixin",
+    "JobMixin",
+    "PlaceSnapshotMixin",
+    "ReplaceSnapshotMixin",
+    "SupplierMixin",
+    "UtilMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "refmap": "gtnh_arch.refmap.json"
+}

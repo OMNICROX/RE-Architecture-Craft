@@ -1,1 +1,0 @@
-{"type": "minecraft:crafting_shaped", "pattern": [" I ", "I/I", " I "], "key": {"I": {"item": "minecraft:iron_ingot"}, "/": {"item": "minecraft:stick"}}, "result": {"item": "gtnh_arch:sawblade", "count": 1}}

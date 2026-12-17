@@ -1,0 +1,30 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "gtnharch.forge.mixin.bg2",
+  "plugin": "gtnharch.forge.mixin.Bg2Mixins",
+  "compatibilityLevel": "JAVA_17",
+  "mixins": [
+    "BG2DataMixin",
+    "BaseModeMixin",
+    "BuildingUtilsMixin",
+    "FakeRenderingWorldMixin",
+    "GadgetCopyPasteMixin",
+    "GadgetExchangerMixin",
+    "GadgetPickMixin",
+    "GadgetUtilsMixin",
+    "RenderBlockBEMixin",
+    "ServerBuildListMixin",
+    "ServerTickHandlerMixin",
+    "StatePosMixin",
+    "TemplateManagerMixin"
+  ],
+  "client": [
+    "RenderBlockBERMixin",
+    "VBORendererMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "refmap": "gtnh_arch.refmap.json"
+}

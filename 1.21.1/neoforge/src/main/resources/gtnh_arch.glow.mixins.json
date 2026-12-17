@@ -1,0 +1,13 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "gtnharch.neoforge.mixin.glow",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "BlockLightMixin",
+    "SodiumLightMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

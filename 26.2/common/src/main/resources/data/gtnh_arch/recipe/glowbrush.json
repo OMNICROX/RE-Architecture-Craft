@@ -1,0 +1,1 @@
+{"type": "minecraft:crafting_shaped", "category": "misc", "pattern": ["  G", " W ", "s  "], "key": {"G": "minecraft:glowstone_dust", "s": "minecraft:stick", "W": "#minecraft:wool"}, "result": {"id": "gtnh_arch:glowbrush", "count": 1}}

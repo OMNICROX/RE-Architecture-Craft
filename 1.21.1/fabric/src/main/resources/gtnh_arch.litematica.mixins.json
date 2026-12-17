@@ -1,0 +1,22 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "gtnharch.mixin.litematica",
+  "plugin": "gtnharch.fabric.mixin.LitematicaMixins",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "BlockModelRendererSchematicMixin",
+    "ChunkRendererSchematicVboMixin",
+    "EntityUtilsMixin",
+    "ItemTypeMixin",
+    "MaterialCacheMixin",
+    "MaterialListHudRendererMixin",
+    "MaterialListUtilsMixin",
+    "TaskCountBlocksAreaMixin",
+    "TaskCountBlocksPlacementMixin",
+    "WorldUtilsMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

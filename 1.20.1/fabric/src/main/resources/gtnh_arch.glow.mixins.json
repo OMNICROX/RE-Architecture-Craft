@@ -1,0 +1,12 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "gtnharch.fabric.mixin.glow",
+  "compatibilityLevel": "JAVA_17",
+  "client": [
+    "QuadLightMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

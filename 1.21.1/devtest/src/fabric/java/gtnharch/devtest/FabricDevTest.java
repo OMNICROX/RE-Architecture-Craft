@@ -7,6 +7,10 @@ public class FabricDevTest implements ClientModInitializer {
    @Override
    public void onInitializeClient() {
       if (DevTest.enabled()) {
+         if ("claims".equals(System.getenv("GTNH_ARCH_DEVTEST"))) {
+            ClaimTest.fakePlayer = net.fabricmc.fabric.api.entity.FakePlayer::get;
+            ClaimTest.listenOnFabric();
+         }
          ClientTickEvents.END_CLIENT_TICK.register(mc -> DevTest.tick());
       }
    }

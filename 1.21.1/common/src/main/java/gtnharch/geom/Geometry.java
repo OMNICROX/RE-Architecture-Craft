@@ -8,6 +8,22 @@ public final class Geometry {
    private static final Map<Geometry.Key, Mesh> MESHES = new ConcurrentHashMap<>();
    private static final Map<Geometry.Key, double[][]> BOXES = new ConcurrentHashMap<>();
 
+   /** shapes whose mesh could not be made, and why */
+   private static final Map<Geometry.Key, RuntimeException> FAILED = new ConcurrentHashMap<>();
+
+   /** forgets every mesh; they are made again when they are next asked for */
+   public static void clearCaches() {
+      MESHES.clear();
+      BOXES.clear();
+      CELLS.clear();
+      FAILED.clear();
+   }
+
+   /** why a shape's mesh came out empty, or null */
+   public static RuntimeException failure(Geometry.Key key) {
+      return FAILED.get(key);
+   }
+
    public static int packCats(int[] var0) {
       int var1 = 0;
 
@@ -33,14 +49,22 @@ public final class Geometry {
    }
 
    public static Mesh mesh(Geometry.Key var0) {
-      if (MESHES.size() > 20000) {
+      if (MESHES.size() > 8000) {
          MESHES.clear();
+         FAILED.clear();
       }
 
       return MESHES.computeIfAbsent(var0, Geometry::build);
    }
 
-   private static Mesh build(Geometry.Key var0) {
+   private static Mesh build(Geometry.Key key) {
+      Mesh mesh = shape(key);
+      mesh.tile();
+      mesh.finish();
+      return mesh;
+   }
+
+   private static Mesh shape(Geometry.Key var0) {
       Mesh var1 = new Mesh();
       T3 var2 = T3.of(var0.side(), var0.turn(), (double)var0.offX() / 16.0);
 
@@ -70,10 +94,12 @@ public final class Geometry {
                ObjModel.get(ShapeTable.MODEL[var0.shape()]).render(var2, var1);
                break;
             default:
-               ObjModel.get("__cube__").render(var2, var1);
+               // a number that stands for no shape: a whole block
+               CarpGen.boxes(new int[]{0, 0, 0, 16, 16, 16, 0}, var1);
          }
       } catch (RuntimeException var4) {
          var1.faces.clear();
+         FAILED.put(var0, var4);
       }
 
       return var1;
@@ -89,7 +115,7 @@ public final class Geometry {
       }
 
       return BOXES.computeIfAbsent(new Geometry.Key(var0, var1, var2, var3, 0, var4 == null ? "" : var4), var4x -> {
-         if (var0 >= 200) {
+         if (var0 >= 200 && var0 <= 202) {
             return CarpGen.collision(var0, var4x.extra()).toArray(new double[0][]);
          } else {
             // the outline and collision follow the drawn mesh in cells of 1/16 block
@@ -164,8 +190,11 @@ public final class Geometry {
 
    private static final Map<Geometry.Key, java.util.Optional<Voxels.Result>> CELLS = new ConcurrentHashMap<>();
 
-   /** the 1/16 cells a sawbench shape fills, read from its drawn mesh; null when there is no usable mesh (use the coarse boxes) */
+   /** the 1/16 cells a shape fills, a sawbench shape's read from its drawn mesh; null when there is no usable mesh (use the coarse boxes) */
    public static Voxels.Result cells(int shape, int side, int turn, int offX, String extra) {
+      if (shape == 202) {
+         return Voxels.of(CarpGen.parse(extra));
+      }
       if (shape < 0 || shape >= 200) {
          return null;
       }

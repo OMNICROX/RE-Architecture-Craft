@@ -46,6 +46,9 @@ public class CladdingItem extends Item {
          return InteractionResult.PASS;
       }
       if (!level.isClientSide()) {
+         if (!gtnharch.platform.Platform.allowed(level, ctx.getClickedPos(), level.getBlockState(ctx.getClickedPos()), player)) {
+            return InteractionResult.FAIL;
+         }
          boolean creative = player != null && player.getAbilities().instabuild;
          BlockState old = data.panels().get(side);
          if (old != null && !creative) {

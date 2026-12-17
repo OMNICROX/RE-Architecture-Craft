@@ -7,5 +7,7 @@ subprojects {
     repositories {
         mavenCentral()
         maven { url = 'https://api.modrinth.com/maven'; content { includeGroup 'maven.modrinth' } }
+        maven { url = 'https://maven.ftb.dev/releases'; content { includeGroup 'dev.ftb.mods' } }
+        maven { url = 'https://www.cursemaven.com'; content { includeGroup 'curse.maven' } }
     }
 }

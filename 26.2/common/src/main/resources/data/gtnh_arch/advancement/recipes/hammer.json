@@ -1,0 +1,1 @@
+{"parent": "minecraft:recipes/root", "criteria": {"has_the_recipe": {"trigger": "minecraft:recipe_unlocked", "conditions": {"recipe": "gtnh_arch:hammer"}}, "has_material": {"trigger": "minecraft:inventory_changed", "conditions": {"items": [{"items": "minecraft:iron_ingot"}]}}}, "requirements": [["has_the_recipe", "has_material"]], "rewards": {"recipes": ["gtnh_arch:hammer"]}}

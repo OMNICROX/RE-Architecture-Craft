@@ -88,9 +88,19 @@ public final class ClientSetup {
       e.register(ShapeModels::blockColor, GtnhArch.SHAPE.get());
    }
 
+   @SubscribeEvent
+   public static void onItemColors(RegisterColorHandlersEvent.Item e) {
+      e.register(ShapeModels::itemColor, GtnhArch.SHAPE_ITEM.get(), GtnhArch.CLADDING.get());
+   }
+
    /** the placement ghost, drawn after the translucent blocks (game bus) */
    @EventBusSubscriber(modid = GtnhArch.MODID, value = Dist.CLIENT)
    public static final class Game {
+      @SubscribeEvent
+      public static void onCommands(net.neoforged.neoforge.client.event.RegisterClientCommandsEvent e) {
+         e.getDispatcher().register(gtnharch.client.HelpMenu.command());
+      }
+
       @SubscribeEvent
       public static void onRender(RenderLevelStageEvent e) {
          if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {

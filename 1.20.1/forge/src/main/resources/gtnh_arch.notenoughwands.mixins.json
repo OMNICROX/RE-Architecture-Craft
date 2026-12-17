@@ -1,0 +1,15 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "gtnharch.forge.mixin.notenoughwands",
+  "plugin": "gtnharch.forge.mixin.NotEnoughWandsMixins",
+  "compatibilityLevel": "JAVA_17",
+  "mixins": [
+    "BuildingWandMixin",
+    "SwappingWandMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "refmap": "gtnh_arch.refmap.json"
+}

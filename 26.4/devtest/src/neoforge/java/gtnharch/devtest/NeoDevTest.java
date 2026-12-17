@@ -10,6 +10,15 @@ import net.neoforged.neoforge.common.NeoForge;
 public class NeoDevTest {
    public NeoDevTest(IEventBus bus) {
       if (FMLEnvironment.getDist().isClient() && DevTest.enabled()) {
+         if ("claims".equals(System.getenv("GTNH_ARCH_DEVTEST"))) {
+            ClaimTest.KEEPERS.add("NeoForge");
+            ClaimTest.fakePlayer = net.neoforged.neoforge.common.util.FakePlayerFactory::getMinecraft;
+            NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.level.BlockEvent.EntityPlaceEvent e) -> {
+               if (ClaimTest.denies("NeoForge", e.getPos())) {
+                  e.setCanceled(true);
+               }
+            });
+         }
          NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> DevTest.tick());
       }
    }

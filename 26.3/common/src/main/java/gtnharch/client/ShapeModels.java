@@ -35,6 +35,7 @@ import net.minecraft.world.level.block.state.BlockState;
  * the material lookups and the baked quads per render type. Each loader wraps it in its own model class.
  */
 public final class ShapeModels {
+   /** up to 20 KB each, and needed only while chunks are built: forty thousand of them, as it was once, filled a gigabyte */
    private static final Map<RenderKey, Baked> QUADS = new ConcurrentHashMap<>();
    private static final Map<BlockState, MatInfo> MATS = new ConcurrentHashMap<>();
 
@@ -42,12 +43,12 @@ public final class ShapeModels {
     * Makes a quad. Vanilla's quads have no per-quad ambient-occlusion flag or vertex normals; NeoForge's do, so it
     * swaps in its own factory. Elsewhere the {@link Baked#flat} set says which quads skip ambient occlusion.
     */
-   public static volatile QuadFactory QUAD = (pos, uv, side, info, normals, ao) -> new BakedQuad(pos[0], pos[1], pos[2], pos[3], uv[0], uv[1], uv[2], uv[3], side, info);
+   public static volatile QuadFactory QUAD = (pos, uv, side, info, normals, colors, ao) -> new BakedQuad(pos[0], pos[1], pos[2], pos[3], uv[0], uv[1], uv[2], uv[3], side, info);
 
    @FunctionalInterface
    public interface QuadFactory {
       /** normals: one packed (x, y, z bytes) normal per vertex */
-      BakedQuad make(Vector3fc[] pos, long[] uv, Direction side, BakedQuad.MaterialInfo info, int[] normals, boolean ao);
+      BakedQuad make(Vector3fc[] pos, long[] uv, Direction side, BakedQuad.MaterialInfo info, int[] normals, int[] colors, boolean ao);
    }
 
    private ShapeModels() {
@@ -144,7 +145,8 @@ public final class ShapeModels {
                if (var6 instanceof ShapeBE) {
                   ShapeBE var7 = (ShapeBE)var6;
                   ShapeData var8 = var7.data();
-                  if (var8.connectionEnabled(var5.getOpposite().get3DDataValue())) {
+                  // one that stands another way up does not line up: its end would stay open
+                  if (var8.side() == var2.side() && var8.connectionEnabled(var5.getOpposite().get3DDataValue())) {
                      var3[var4] = RoofGen.category(var8.shape());
                   }
                }
@@ -158,6 +160,19 @@ public final class ShapeModels {
    public static Geometry.Key geomKey(BlockAndTintGetter var0, BlockPos var1, ShapeData var2) {
       return new Geometry.Key(var2.shape(), var2.side(), var2.turn(), var2.offX(), cats(var0, var1, var2), var2.extra());
    }
+
+   /** whether a shape has light materials that are brushed off (Glow Brush): they are drawn like any other block then */
+   static boolean dark(BlockState base, BlockState sec, gtnharch.Panels panels, boolean glow) {
+      return !glow && gtnharch.ShapeBlock.hasLight(base, sec, panels);
+   }
+
+   /** the render key of a shape with nothing around it */
+   public static RenderKey alone(ShapeData d, boolean glow) {
+      return new RenderKey(new Geometry.Key(d.shape(), d.side(), d.turn(), d.offX(), 0, d.extra()), d.base(), d.sec(), new BitSet(), "", d.panels(), dark(d.base(), d.sec(), d.panels(), glow), ShaderShading.active());
+   }
+
+   /** why a render key last came out as null, for the bug report */
+   static volatile RuntimeException lastFailure;
 
    /** the render key of the shape at a position, or null when there is no shape data */
    public static RenderKey key(BlockAndTintGetter var1, BlockPos var2, ShapeData var5) {
@@ -198,7 +213,9 @@ public final class ShapeModels {
                   }
                }
 
-               if (var10[var16]) {
+               // a neighbour hides what lies against it, not the parts of an overhang or a railing above or below it
+               boolean against = var15.inBlock();
+               if (var10[var16] && against) {
                   var8.set(var14);
                } else if (var9[var16] != null) {
                   BitSet sc = sides[var16];
@@ -208,7 +225,7 @@ public final class ShapeModels {
                   if (sc.get(var14)) {
                      var8.set(var14);
                   }
-               } else if (var12[var16] != null && var12[var16] == var13[matOf(var15, var23, var13, var5.panels())].getBlock()) {
+               } else if (against && var12[var16] != null && var12[var16] == var13[matOf(var15, var23, var13, var5.panels())].getBlock()) {
                   var8.set(var14);
                }
             }
@@ -236,8 +253,11 @@ public final class ShapeModels {
             }
          }
 
-         return new RenderKey(var23, var5.base(), var5.sec(), var8, var25.toString(), var5.panels());
+         BlockState self = var1.getBlockState(var2);
+         boolean glow = !self.hasProperty(gtnharch.ShapeBlock.GLOW) || self.getValue(gtnharch.ShapeBlock.GLOW);
+         return new RenderKey(var23, var5.base(), var5.sec(), var8, var25.toString(), var5.panels(), dark(var5.base(), var5.sec(), var5.panels(), glow), ShaderShading.active());
       } catch (RuntimeException var22) {
+         lastFailure = var22;
          return null;
       }
    }
@@ -301,85 +321,97 @@ public final class ShapeModels {
       });
    }
 
-   private static boolean covered(Mesh.Face var0, int var1, List<Object[]> var2, Block var3) {
-      ArrayList var4 = new ArrayList();
-
-      for (Object[] var6 : var2) {
-         if ((Boolean)var6[2] || var6[1] == var3) {
-            var4.add((double[][])var6[0]);
-         }
+   /** whether the neighbour's polygons hide a face completely: what they leave of it, cut out piece by piece, is nothing */
+   private static boolean covered(Mesh.Face face, int side, List<Object[]> polys, Block block) {
+      double[][] whole = new double[face.count()][];
+      for (int i = 0; i < whole.length; i++) {
+         whole[i] = Mesh.planeUV(face, i, side);
       }
-
-      if (var4.isEmpty()) {
-         return false;
-      } else {
-         int var17 = var0.count();
-         double[][] var18 = new double[var17][];
-         double var7 = 0.0;
-         double var9 = 0.0;
-
-         for (int var11 = 0; var11 < var17; var11++) {
-            var18[var11] = Mesh.planeUV(var0, var11, var1);
-            var7 += var18[var11][0];
-            var9 += var18[var11][1];
-         }
-
-         if (!inAny(var7 / (double)var17, var9 / (double)var17, var4)) {
-            return false;
-         } else {
-            for (int var19 = 0; var19 < 12; var19++) {
-               for (int var12 = 0; var12 < 12; var12++) {
-                  double var13 = ((double)var19 + 0.5) / 12.0;
-                  double var15 = ((double)var12 + 0.5) / 12.0;
-                  if (inside(var13, var15, var18, 0.0) && !inAny(var13, var15, var4)) {
-                     return false;
-                  }
-               }
+      List<double[][]> left = new ArrayList<>();
+      left.add(whole);
+      for (Object[] poly : polys) {
+         if ((Boolean)poly[2] || poly[1] == block) {
+            List<double[][]> next = new ArrayList<>();
+            for (double[][] piece : left) {
+               cutOut(piece, (double[][])poly[0], next);
             }
-
-            return true;
-         }
-      }
-   }
-
-   private static boolean inAny(double var0, double var2, List<double[][]> var4) {
-      for (double[][] var6 : var4) {
-         if (inside(var0, var2, var6, 1.0E-7)) {
-            return true;
-         }
-      }
-
-      return false;
-   }
-
-   private static boolean inside(double var0, double var2, double[][] var4, double var5) {
-      int var7 = var4.length;
-      int var8 = 0;
-
-      for (int var9 = 0; var9 < var7; var9++) {
-         double[] var10 = var4[var9];
-         double[] var11 = var4[(var9 + 1) % var7];
-         double var12 = (var11[0] - var10[0]) * (var2 - var10[1]) - (var11[1] - var10[1]) * (var0 - var10[0]);
-         double var14 = Math.sqrt((var11[0] - var10[0]) * (var11[0] - var10[0]) + (var11[1] - var10[1]) * (var11[1] - var10[1]));
-         if (!(var14 < 1.0E-12)) {
-            var12 /= var14;
-            if (!(Math.abs(var12) <= var5)) {
-               int var16 = var12 > 0.0 ? 1 : -1;
-               if (var8 == 0) {
-                  var8 = var16;
-               } else if (var16 != var8) {
-                  return false;
-               }
+            left = next;
+            if (left.isEmpty()) {
+               return true;
             }
          }
       }
+      double area = 0.0;
+      for (double[][] piece : left) {
+         area += Math.abs(area(piece));
+      }
+      return area < 1.0E-4;
+   }
 
-      return true;
+   /** the parts of a convex polygon outside of another one */
+   private static void cutOut(double[][] piece, double[][] hole, List<double[][]> out) {
+      double turn = area(hole);
+      if (Math.abs(turn) < 1.0E-9) {
+         out.add(piece);
+         return;
+      }
+      List<double[][]> outside = new ArrayList<>();
+      double[][] rest = piece;
+      for (int i = 0; i < hole.length; i++) {
+         double[] a = hole[i], b = hole[(i + 1) % hole.length];
+         double len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+         if (len < 1.0E-9) {
+            continue;
+         }
+         double nx = (a[1] - b[1]) / len, ny = (b[0] - a[0]) / len;
+         if (turn < 0.0) {
+            nx = -nx;
+            ny = -ny;
+         }
+         double[][] beyond = half(rest, a, -nx, -ny);
+         if (beyond != null) {
+            outside.add(beyond);
+         }
+         rest = half(rest, a, nx, ny);
+         if (rest == null) {
+            // nothing of the piece lies in the hole
+            out.add(piece);
+            return;
+         }
+      }
+      out.addAll(outside);
+   }
+
+   /** the part of a convex polygon on one side of a line, or null when there is none worth drawing */
+   private static double[][] half(double[][] poly, double[] at, double nx, double ny) {
+      List<double[]> out = new ArrayList<>();
+      for (int i = 0; i < poly.length; i++) {
+         double[] p = poly[i], q = poly[(i + 1) % poly.length];
+         double dp = (p[0] - at[0]) * nx + (p[1] - at[1]) * ny, dq = (q[0] - at[0]) * nx + (q[1] - at[1]) * ny;
+         if (dp >= 0.0) {
+            out.add(p);
+         }
+         if (dp > 0.0 && dq < 0.0 || dp < 0.0 && dq > 0.0) {
+            double t = dp / (dp - dq);
+            out.add(new double[]{p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t});
+         }
+      }
+      double[][] r = out.toArray(new double[0][]);
+      return r.length < 3 || Math.abs(area(r)) < 1.0E-9 ? null : r;
+   }
+
+   private static double area(double[][] poly) {
+      double sum = 0.0;
+      for (int i = 0; i < poly.length; i++) {
+         double[] p = poly[i], q = poly[(i + 1) % poly.length];
+         sum += p[0] * q[1] - q[0] * p[1];
+      }
+      return sum / 2.0;
    }
 
    /** every quad of the key */
    public static Baked quads(RenderKey var0) {
-      if (QUADS.size() > 40000) {
+      if (QUADS.size() > 8000) {
          QUADS.clear();
       }
 
@@ -392,8 +424,12 @@ public final class ShapeModels {
       MatInfo[] var3 = new MatInfo[8];
       for (int mi = 0; mi < 8; mi++) {
          var3[mi] = var2[mi] == null ? null : mat(var2[mi]);
+         if (var0.dark() && var3[mi] != null) {
+            var3[mi] = var3[mi].unlit();
+         }
       }
       List<BakedQuad> out = new ArrayList<>();
+      List<int[]> colors = new ArrayList<>(), corners = new ArrayList<>();
       BitSet flat = new BitSet();
       HashMap<Integer, Integer> var5 = new HashMap<>();
       if (!var0.ctm().isEmpty()) {
@@ -416,17 +452,19 @@ public final class ShapeModels {
             int fm = matOf(var16, var0.geom(), var2, var0.panels());
             MatInfo var17 = var3[fm];
             Integer var18 = var5.get(var15);
-            if (var18 != null && var14[fm] != null) {
-               var17 = var17.withSprite(Ctm.sprite(var14[fm], var18));
+            TextureAtlasSprite joined = var18 != null && var14[fm] != null ? Ctm.sprite(var14[fm], var18) : null;
+            if (joined != null) {
+               var17 = var17.withSprite(joined);
             }
 
             int var11 = var16.count();
+            boolean smooth = var1.smooth().get(var15);
             if (var11 != 3 && var11 != 4) {
                for (int var13 = 1; var13 + 1 < var11; var13++) {
-                  add(out, flat, var16, new int[]{0, var13, var13 + 1, var13 + 1}, var17, fm);
+                  add(out, colors, corners, flat, var16, new int[]{0, var13, var13 + 1, var13 + 1}, var17, fm, smooth, !var0.shaderShading());
                }
             } else {
-               add(out, flat, var16, new int[]{0, 1, 2, var11 == 4 ? 3 : 2}, var17, fm);
+               add(out, colors, corners, flat, var16, new int[]{0, 1, 2, var11 == 4 ? 3 : 2}, var17, fm, smooth, !var0.shaderShading());
             }
          }
       }
@@ -435,26 +473,85 @@ public final class ShapeModels {
       for (BakedQuad q : out) {
          flags |= q.materialInfo().flags();
       }
-      return new Baked(List.copyOf(out), flat, flags);
+      return new Baked(List.copyOf(out), flat, flags, colors.toArray(new int[0][]), corners.toArray(new int[0][]));
    }
 
-   private static void add(List<BakedQuad> out, BitSet flat, Mesh.Face face, int[] idx, MatInfo mat, int tint) {
-      if (!aoFor(face, mat)) {
+   private static void add(List<BakedQuad> out, List<int[]> colors, List<int[]> corners, BitSet flat, Mesh.Face face, int[] idx, MatInfo mat, int tint, boolean smooth, boolean shaded) {
+      boolean ao = aoFor(face, mat, smooth);
+      if (!ao) {
          flat.set(out.size());
       }
-      out.add(quad(face, idx, mat, tint));
+      int[] shading = shaded ? shading(face, idx, mat) : null;
+      colors.add(shading);
+      corners.add(shaded ? null : corners(face, idx));
+      // Sodium has a way of its own to shade faces without smooth lighting, which Iris does not turn off: not asked for, then
+      out.add(quad(face, idx, mat, tint, shading, ao, shaded || ao));
+   }
+
+   /** for shader packs: where each corner of a curved face looks to (x, y, z in a byte each), null for faces that are flat */
+   private static int[] corners(Mesh.Face face, int[] idx) {
+      if (gtnharch.geom.QuadOrder.axisAligned(face)) {
+         return null;
+      }
+      int[] out = new int[4];
+      boolean curved = false;
+      for (int i = 0; i < 4; i++) {
+         double x = face.nrm[idx[i] * 3], y = face.nrm[idx[i] * 3 + 1], z = face.nrm[idx[i] * 3 + 2], len = Math.sqrt(x * x + y * y + z * z);
+         if (len < 1.0E-9) {
+            return null;
+         }
+         out[i] = (int)Math.round(x / len * 127.0) & 0xFF | ((int)Math.round(y / len * 127.0) & 0xFF) << 8 | ((int)Math.round(z / len * 127.0) & 0xFF) << 16;
+         curved |= out[i] != out[0];
+      }
+      return curved ? out : null;
    }
 
    /** sloped faces and glowing materials skip ambient occlusion */
-   static boolean aoFor(Mesh.Face face, MatInfo mat) {
-      V3 n = face.geo != null ? face.geo : face.normal;
-      boolean axis = Math.max(Math.abs(n.x), Math.max(Math.abs(n.y), Math.abs(n.z))) > 0.999;
-      return !mat.emissive() && axis;
+   static boolean aoFor(Mesh.Face face, MatInfo mat, boolean smooth) {
+      return smooth && !mat.emissive() && face.sink == 0.0 && gtnharch.geom.QuadOrder.axisAligned(face);
    }
 
+   /** a texture coordinate kept a hair off the edge: right on it, a pixel here and there showed the texture next door */
+   private static double inside(double uv) {
+      return Math.max(0.001, Math.min(0.999, uv));
+   }
+
+   /** how bright a surface is by the way it faces, as ArchitectureCraft has it; along an axis that is what the game says too */
+   private static float shade(double x, double y, double z) {
+      return (float)(0.6 * x * x + 0.8 * z * z + (y > 0.0 ? 1.0 : 0.5) * y * y);
+   }
+
+   /** a quad of a shape, shaded by the game or, as an item, by its normals */
    public static BakedQuad quad(Mesh.Face var0, int[] var1, MatInfo var2, int var3) {
+      return quad(var0, var1, var2, var3, null, aoFor(var0, var2, true), true);
+   }
+
+   /**
+    * The colours (grey) of a curved or sloped face in the world, null for others. The game shades by the one direction out
+    * of six a face looks in most, so a sphere got six patches with hard edges and a roof the brightness of a floor. Such
+    * faces bring their shading along instead, corner by corner.
+    */
+   private static int[] shading(Mesh.Face face, int[] idx, MatInfo mat) {
+      if (mat.emissive() || gtnharch.geom.QuadOrder.axisAligned(face)) {
+         return null;
+      }
+      int[] out = new int[4];
+      for (int i = 0; i < 4; i++) {
+         double x = face.nrm[idx[i] * 3], y = face.nrm[idx[i] * 3 + 1], z = face.nrm[idx[i] * 3 + 2], len = x * x + y * y + z * z;
+         out[i] = 0xFF000000 | Math.round(255.0F * (len < 1.0E-9 ? 1.0F : (float)(shade(x, y, z) / len))) * 0x010101;
+      }
+      return out;
+   }
+
+   private static BakedQuad quad(Mesh.Face var0, int[] var1, MatInfo var2, int var3, int[] colors, boolean ao, boolean shade) {
+      if (gtnharch.geom.QuadOrder.axisAligned(var0)) {
+         var1 = gtnharch.geom.QuadOrder.arrange(var0.pos, var1, (var0.geo != null ? var0.geo : var0.normal).facing());
+      }
+
       TextureAtlasSprite var5 = var2.sprite();
       Vector3fc[] pos = new Vector3fc[4];
+      double sink = var0.sink;
+      V3 out = sink == 0.0 ? V3.ZERO : var0.geo;
       long[] uv = new long[4];
       int[] normals = new int[4];
 
@@ -470,8 +567,8 @@ public final class ShapeModels {
             var13 /= var15;
          }
 
-         pos[var6] = new Vector3f((float)var0.pos[var7 * 3], (float)var0.pos[var7 * 3 + 1], (float)var0.pos[var7 * 3 + 2]);
-         uv[var6] = net.minecraft.client.model.geom.builders.UVPair.pack(var5.getU((float)var0.uv[var7 * 2]), var5.getV((float)var0.uv[var7 * 2 + 1]));
+         pos[var6] = new Vector3f((float)(var0.pos[var7 * 3] - sink * out.x), (float)(var0.pos[var7 * 3 + 1] - sink * out.y), (float)(var0.pos[var7 * 3 + 2] - sink * out.z));
+         uv[var6] = net.minecraft.client.model.geom.builders.UVPair.pack(var5.getU((float)inside(var0.uv[var7 * 2])), var5.getV((float)inside(var0.uv[var7 * 2 + 1])));
          normals[var6] = (int)Math.round(var9 * 127.0) & 0xFF | ((int)Math.round(var11 * 127.0) & 0xFF) << 8 | ((int)Math.round(var13 * 127.0) & 0xFF) << 16;
       }
 
@@ -485,10 +582,31 @@ public final class ShapeModels {
          src.itemGlintRenderType(),
          src.itemGlintSpecialRenderType(),
          var2.tinted() ? var3 : -1,
-         var2.emissive() ? Direction.UP : null,
+         !shade || var2.emissive() || colors != null ? Direction.UP : null,
          var2.emissive() ? 15 : 0
       );
-      return QUAD.make(pos, uv, var19, info, normals, aoFor(var0, var2));
+      return QUAD.make(pos, uv, var19, info, normals, colors, ao);
+   }
+
+   /** the tint of a material (leaves are grey without), white when it has none; level and position may be null */
+   public static int tint(BlockState state, BlockAndTintGetter level, BlockPos pos) {
+      if (!mat(state).tinted()) {
+         return -1;
+      }
+
+      net.minecraft.client.color.block.BlockTintSource src = Minecraft.getInstance().getBlockColors().getTintSource(state, 0);
+      return src == null ? -1 : level == null ? src.color(state) : src.colorInWorld(state, level, pos);
+   }
+
+   /** the tint of a shape or face panel item, by material slot */
+   public static int itemColor(net.minecraft.world.item.ItemStack stack, int slot) {
+      BlockState state;
+      if (stack.is(GtnhArch.CLADDING.get())) {
+         state = gtnharch.ShapeItems.claddingMaterial(stack);
+      } else {
+         state = slot < 0 || slot > 7 ? null : materials(gtnharch.ShapeItems.baseOf(stack), gtnharch.ShapeItems.secondaryOf(stack), gtnharch.ShapeItems.panelsOf(stack))[slot];
+      }
+      return state == null ? -1 : 0xFF000000 | tint(state, null, null);
    }
 
    /** colour of a shape's tinted faces: the tint of the material the face shows (tint index = material slot) */
@@ -547,16 +665,21 @@ public final class ShapeModels {
    }
 
    public static record MatInfo(TextureAtlasSprite sprite, BakedQuad.MaterialInfo info, boolean tinted, boolean emissive, boolean opaque, boolean translucent) {
+      /** the same material with its light off */
+      MatInfo unlit() {
+         return this.emissive ? new MatInfo(this.sprite, this.info, this.tinted, false, this.opaque, this.translucent) : this;
+      }
+
       MatInfo withSprite(TextureAtlasSprite s) {
          return new MatInfo(s, this.info, this.tinted, this.emissive, this.opaque, this.translucent);
       }
    }
 
    /** a shape's quads; the indices in flat are drawn without ambient occlusion */
-   public static record Baked(List<BakedQuad> quads, BitSet flat, int flags) {
-      public static final Baked EMPTY = new Baked(List.of(), new BitSet(), 0);
+   public static record Baked(List<BakedQuad> quads, BitSet flat, int flags, int[][] colors, int[][] corners) {
+      public static final Baked EMPTY = new Baked(List.of(), new BitSet(), 0, new int[0][], new int[0][]);
    }
 
-   public static record RenderKey(Geometry.Key geom, BlockState base, BlockState sec, BitSet culled, String ctm, gtnharch.Panels panels) {
+   public static record RenderKey(Geometry.Key geom, BlockState base, BlockState sec, BitSet culled, String ctm, gtnharch.Panels panels, boolean dark, boolean shaderShading) {
    }
 }

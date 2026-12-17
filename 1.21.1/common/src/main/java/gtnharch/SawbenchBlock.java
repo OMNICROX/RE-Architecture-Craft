@@ -116,6 +116,12 @@ public class SawbenchBlock extends BaseEntityBlock {
       return InteractionResult.sidedSuccess(var2.isClientSide);
    }
 
+   /** asked for a spectator only, whose screen could not be opened without knowing where the bench is: there is nothing to see in it */
+   @Override
+   protected net.minecraft.world.MenuProvider getMenuProvider(BlockState state, Level level, BlockPos pos) {
+      return null;
+   }
+
    @Override
    public void onRemove(BlockState var1, Level var2, BlockPos var3, BlockState var4, boolean var5) {
       if (!var1.is(var4.getBlock()) && var2.getBlockEntity(var3) instanceof SawbenchBE var6) {

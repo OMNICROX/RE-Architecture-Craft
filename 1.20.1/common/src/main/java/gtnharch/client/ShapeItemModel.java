@@ -22,15 +22,22 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 
 public class ShapeItemModel implements BakedModel {
+   /** what a loader makes of a finished item model; Fabric wraps it, vanilla would light each face by one of six directions */
+   public static volatile java.util.function.UnaryOperator<BakedModel> FINISH = m -> m;
    public static final Map<ShapeItemModel.Key, BakedModel> CACHE = new ConcurrentHashMap<>();
    final BakedModel fallback;
    final boolean cladding;
    final ItemOverrides overrides = new ItemOverrides() {
       @Override
       public BakedModel resolve(BakedModel var1, ItemStack var2, ClientLevel var3, LivingEntity var4, int var5) {
+         // Carry On draws the block a player carries as a bare item of it
+         if (!ShapeItemModel.this.cladding && var4 instanceof net.minecraft.world.entity.player.Player player && ShapeItems.dataOf(var2) == null) {
+            var2 = gtnharch.compat.CarryOnCompat.carried(player, var2);
+         }
          ShapeItemModel.Key var6 = ShapeItemModel.this.cladding
-            ? new ShapeItemModel.Key(60, ShapeItems.claddingMaterial(var2), null, "", gtnharch.Panels.NONE)
-            : new ShapeItemModel.Key(ShapeItems.shapeOf(var2), ShapeItems.baseOf(var2), ShapeItems.secondaryOf(var2), ShapeItems.extraOf(var2), ShapeItems.panelsOf(var2));
+            ? new ShapeItemModel.Key(60, ShapeItems.claddingMaterial(var2), null, "", gtnharch.Panels.NONE, false)
+            : new ShapeItemModel.Key(ShapeItems.shapeOf(var2), ShapeItems.baseOf(var2), ShapeItems.secondaryOf(var2), ShapeItems.extraOf(var2), ShapeItems.panelsOf(var2),
+               ShapeModels.dark(ShapeItems.baseOf(var2), ShapeItems.secondaryOf(var2), ShapeItems.panelsOf(var2), ShapeItems.glowOf(var2)));
          if (ShapeItemModel.CACHE.size() > 4000) {
             ShapeItemModel.CACHE.clear();
          }
@@ -51,6 +58,9 @@ public class ShapeItemModel implements BakedModel {
       ShapeModels.MatInfo[] var4 = new ShapeModels.MatInfo[8];
       for (int mi = 0; mi < 8; mi++) {
          var4[mi] = var3[mi] == null ? null : ShapeModels.mat(var3[mi]);
+         if (var0.dark() && var4[mi] != null) {
+            var4[mi] = var4[mi].unlit();
+         }
       }
       ArrayList var5 = new ArrayList();
 
@@ -59,15 +69,15 @@ public class ShapeItemModel implements BakedModel {
          int var8 = var7.count();
          if (var8 != 3 && var8 != 4) {
             for (int var9 = 1; var9 + 1 < var8; var9++) {
-               var5.add(ShapeModels.quad(var7, new int[]{0, var9, var9 + 1, var9 + 1}, var4[fm], -1));
+               var5.add(ShapeModels.quad(var7, new int[]{0, var9, var9 + 1, var9 + 1}, var4[fm], fm, false, true));
             }
          } else {
-            var5.add(ShapeModels.quad(var7, new int[]{0, 1, 2, var8 == 4 ? 3 : 2}, var4[fm], -1));
+            var5.add(ShapeModels.quad(var7, new int[]{0, 1, 2, var8 == 4 ? 3 : 2}, var4[fm], fm, false, true));
          }
       }
 
       TextureAtlasSprite var10 = var4[0].sprite();
-      return new ShapeItemModel.Static(var5, var10, var1);
+      return FINISH.apply(new ShapeItemModel.Static(var5, var10, var1));
    }
 
    @Override
@@ -114,7 +124,7 @@ public class ShapeItemModel implements BakedModel {
       return "gtnh_arch";
    }
 
-   public static record Key(int shape, BlockState base, BlockState sec, String extra, gtnharch.Panels panels) {
+   public static record Key(int shape, BlockState base, BlockState sec, String extra, gtnharch.Panels panels, boolean dark) {
    }
 
    static class Static implements BakedModel {

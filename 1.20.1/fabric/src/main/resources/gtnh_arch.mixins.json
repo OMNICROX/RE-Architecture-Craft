@@ -5,10 +5,12 @@
   "compatibilityLevel": "JAVA_17",
   "mixins": [
     "EntitySoundMixin",
+    "MapColorMixin",
     "BlockItemSoundMixin"
   ],
   "client": [
     "BreakSoundMixin",
+    "BreakPieceMixin",
     "MiningSoundMixin", "ParticleMaterialMixin"
   ],
   "injectors": {

@@ -36,6 +36,66 @@ public final class DevTest {
 
    /** call every client tick */
    public static void tick() {
+      if (String.valueOf(System.getenv("GTNH_ARCH_DEVTEST")).startsWith("stress")) {
+         StressTest.tick();
+         return;
+      }
+      if ("cornice".equals(System.getenv("GTNH_ARCH_DEVTEST"))) {
+         CorniceTest.tick();
+         return;
+      }
+      if ("scene".equals(System.getenv("GTNH_ARCH_DEVTEST"))) {
+         SceneTest.tick();
+         return;
+      }
+      if ("litematic".equals(System.getenv("GTNH_ARCH_DEVTEST"))) {
+         LitematicTest.tick();
+         return;
+      }
+      if ("carryon".equals(System.getenv("GTNH_ARCH_DEVTEST"))) {
+         CarryOnTest.tick();
+         return;
+      }
+      if ("jei".equals(System.getenv("GTNH_ARCH_DEVTEST"))) {
+         JeiTest.tick();
+         return;
+      }
+      if ("jade".equals(System.getenv("GTNH_ARCH_DEVTEST"))) {
+         JadeTest.tick();
+         return;
+      }
+      if ("claims".equals(System.getenv("GTNH_ARCH_DEVTEST"))) {
+         ClaimTest.tick();
+         return;
+      }
+      if ("guards".equals(System.getenv("GTNH_ARCH_DEVTEST"))) {
+         GuardTest.tick();
+         return;
+      }
+      if ("prove".equals(System.getenv("GTNH_ARCH_DEVTEST"))) {
+         ProveTest.tick();
+         return;
+      }
+      if ("report".equals(System.getenv("GTNH_ARCH_DEVTEST"))) {
+         ReportTest.tick();
+         return;
+      }
+      if ("glow".equals(System.getenv("GTNH_ARCH_DEVTEST"))) {
+         GlowTest.tick();
+         return;
+      }
+      if ("wand".equals(System.getenv("GTNH_ARCH_DEVTEST"))) {
+         WandTest.tick();
+         return;
+      }
+      if ("menu".equals(System.getenv("GTNH_ARCH_DEVTEST"))) {
+         MenuTest.tick();
+         return;
+      }
+      if ("round".equals(System.getenv("GTNH_ARCH_DEVTEST"))) {
+         RoundTest.tick();
+         return;
+      }
       Minecraft mc = Minecraft.getInstance();
       if (mc.player == null || mc.level == null || mc.getSingleplayerServer() == null) {
          return;

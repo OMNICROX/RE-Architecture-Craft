@@ -1,0 +1,14 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "gtnharch.neoforge.mixin.notenoughwands",
+  "plugin": "gtnharch.neoforge.mixin.NotEnoughWandsMixins",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "BuildingWandMixin",
+    "SwappingWandMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

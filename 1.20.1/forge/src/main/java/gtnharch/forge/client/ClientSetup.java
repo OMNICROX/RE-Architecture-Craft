@@ -85,6 +85,11 @@ public final class ClientSetup {
    @EventBusSubscriber(modid = "gtnh_arch", value = {Dist.CLIENT})
    public static final class Game {
       @SubscribeEvent
+      public static void onCommands(net.minecraftforge.client.event.RegisterClientCommandsEvent e) {
+         e.getDispatcher().register(gtnharch.client.HelpMenu.command());
+      }
+
+      @SubscribeEvent
       public static void onRender(net.minecraftforge.client.event.RenderLevelStageEvent e) {
          if (e.getStage() == net.minecraftforge.client.event.RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
             PlacementPreview.render(e.getPoseStack(), e.getCamera());
@@ -149,5 +154,10 @@ public final class ClientSetup {
    @SubscribeEvent
    public static void onColors(Block var0) {
       var0.register(ShapeModels::blockColor, GtnhArch.SHAPE.get());
+   }
+
+   @SubscribeEvent
+   public static void onItemColors(net.minecraftforge.client.event.RegisterColorHandlersEvent.Item e) {
+      e.register(ShapeModels::itemColor, GtnhArch.SHAPE_ITEM.get(), GtnhArch.CLADDING.get());
    }
 }

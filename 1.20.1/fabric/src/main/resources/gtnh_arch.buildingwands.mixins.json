@@ -1,0 +1,13 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "gtnharch.fabric.mixin.buildingwands",
+  "plugin": "gtnharch.fabric.mixin.BuildingWandsMixins",
+  "compatibilityLevel": "JAVA_17",
+  "mixins": [
+    "WandsConfigMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

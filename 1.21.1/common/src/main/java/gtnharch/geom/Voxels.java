@@ -108,6 +108,25 @@ public final class Voxels {
       return r;
    }
 
+   /** the cells of a detail block: {x0, y0, z0, x1, y1, z1, material} in cells each */
+   static Result of(int[] boxes) {
+      Result r = new Result();
+      for (int i = 0; i + 6 < boxes.length; i += 7) {
+         for (int x = Math.max(0, boxes[i]); x < Math.min(N, boxes[i + 3]); x++) {
+            for (int y = Math.max(0, boxes[i + 1]); y < Math.min(N, boxes[i + 4]); y++) {
+               for (int z = Math.max(0, boxes[i + 2]); z < Math.min(N, boxes[i + 5]); z++) {
+                  int at = (x * N + y) * N + z;
+                  if (!r.solid[at]) {
+                     r.solid[at] = true;
+                     r.count++;
+                  }
+               }
+            }
+         }
+      }
+      return r;
+   }
+
    private static void tri(double[] pos, int a, int b, int c, int axis, int ua, int va, List<double[]>[] rays) {
       double au = pos[a * 3 + ua], av = pos[a * 3 + va], at = pos[a * 3 + axis];
       double bu = pos[b * 3 + ua], bv = pos[b * 3 + va], bt = pos[b * 3 + axis];

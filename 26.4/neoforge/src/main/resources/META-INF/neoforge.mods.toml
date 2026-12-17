@@ -14,7 +14,7 @@ description='''ArchitectureCraft, rebuilt for modern Minecraft: the full GT: New
 [[dependencies.gtnh_arch]]
 modId="neoforge"
 type="required"
-versionRange="[26.4,)"
+versionRange="[26.4.0.6-beta,)"
 ordering="NONE"
 side="BOTH"
 
@@ -26,4 +26,19 @@ ordering="NONE"
 side="BOTH"
 
 [[mixins]]
+config="gtnh_arch.glow.mixins.json"
+
+[[mixins]]
+config="gtnh_arch.iris.mixins.json"
+
+[[mixins]]
+config="gtnh_arch.worlds.mixins.json"
+
+[[mixins]]
+config="gtnh_arch.wands.mixins.json"
+
+[[mixins]]
 config="gtnh_arch.neoforge.mixins.json"
+
+[[mixins]]
+config="gtnh_arch.buildingwands.mixins.json"

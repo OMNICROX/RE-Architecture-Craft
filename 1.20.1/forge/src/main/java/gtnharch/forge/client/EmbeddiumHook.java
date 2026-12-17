@@ -38,10 +38,9 @@ public final class EmbeddiumHook {
             }
             ShapeRender.render(ctx.world(), ctx.pos(), ctx.state(), ctx.modelData().get(ShapeBakedModel.KEY), ctx.renderLayer(), consumer, 1);
             if (lit) {
-               if (!sink.isEmpty()) {
-                  Material material = DefaultMaterials.forRenderLayer(ctx.renderLayer());
-                  sink.flush(buffers.get(material), material, ctx.origin());
-               }
+               // (flush does nothing when there are no faces; asking isEmpty() first needs Embeddium 0.3.20)
+               Material material = DefaultMaterials.forRenderLayer(ctx.renderLayer());
+               sink.flush(buffers.get(material), material, ctx.origin());
                sink.reset();
                boolean cast = true;
                try {
@@ -70,7 +69,7 @@ public final class EmbeddiumHook {
          if (ShapeRender.render(ctx.world(), ctx.pos(), ctx.state(), ctx.modelData().get(ShapeBakedModel.KEY), ctx.renderLayer(), consumer)) {
             return RenderResult.OVERRIDE;
          }
-      } catch (RuntimeException e) {
+      } catch (RuntimeException | LinkageError e) {
          LoggerFactory.getLogger("gtnh_arch").warn("shape render failed at {}", ctx.pos(), e);
       }
       return RenderResult.PASS;

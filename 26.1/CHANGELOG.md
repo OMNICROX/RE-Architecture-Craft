@@ -1,3 +1,126 @@
+# RE:Architecture Craft 1.8.0 (Minecraft 26.1.2)
+
+Smooth curves with shader packs, a help menu, and a lot of fixes. Worlds and builds from 1.7.1 load as before.
+**If you run a server, please update:** this version closes ways to copy items.
+
+## New
+- **A help menu: type `/rearch`.** It counts the shapes around you and says when something is wrong with one. It can draw
+  every shape again, and copy a report (versions, loader, shaders, the shape you look at) to paste into a bug report.
+- Shapes show up on maps, in the colour of their material.
+
+## Shader packs
+- **Round shapes are smooth with shader packs now.** With Iris or Oculus, columns, spheres and arches used to show every little strip they are made of. Big balls and columns built from several blocks have no line at the block borders anymore either.
+- **Slopes and curves are no longer darker than the full blocks next to them.** The shape was shaded, and then the shader
+  pack shaded it again. Packs that ask for Minecraft's old lighting keep the shape's own shading.
+- The shading is right after switching or reloading a pack, without breaking blocks.
+
+## Looks
+- **Parts that stick out of their block are no longer black next to a full block,** like the top of a tall newel post in a railing.
+- A roof ridge or valley next to a roof shape that stands another way up closes its end instead of leaving it open.
+- The bars of the Triglyph Corner have their texture the same way round as the straight Triglyph.
+- **Parts that hang outside their block** (ridges, gable ends, cornices) had the last line of pixels stretched over them, so
+  brick and grass-like textures turned into stripes. They show the whole texture now.
+- The same for the narrow sides of several roof, window and arch shapes, and for roof tiles placed sideways or upside down.
+- Overhangs, cornices and railings no longer lose faces next to a full block.
+
+## Servers and survival
+- **Fixed an endless way to copy detail pieces on servers with protected areas.** Detail pieces, face panels, the chisel, the hammer and the glow brush now ask whoever protects the place before they change anything.
+- **Shapes in chests and inventories survive the move from a 1.20.1 world.** They used to turn into oak roof tiles that could not be placed. (This has to be installed before such a world is opened for the first time.)
+- Broken or made-up data can no longer freeze the game with thousands of detail pieces in one block.
+- **Two players at one bench can no longer get a shape for free,** and the bench only offers what it can make right now.
+
+## Sawbench
+- A double click gathers shapes, it does not saw.
+- Spectators no longer cause an error by clicking a bench.
+
+## Placing and breaking
+- Breaking a shape the server protects (claims, spawn protection, out of reach) no longer leaves a stone roof tile on your
+  screen.
+- Breaking a shape and quickly placing a detail piece there shows the piece.
+- Torches, ladders, fences and panes notice when the shape they touch is hammered or changed.
+- A detail piece can no longer be placed inside a player, and no longer deletes deep snow.
+
+## Other mods
+- Building Wands, Effortless Building and Not Enough Wands no longer lose or mix up shapes.
+- Create Fly: the Schematicannon wants the right shape of the right material, and prints it that way.
+
+## Stability
+- **Fixed a crash when reloading resource packs** near connected glass.
+- Shapes with broken or old data no longer crash the game or turn to air. A shape made of a block from a mod you removed stays.
+- Detail blocks with very many pieces no longer lag when you look at them.
+- The mod keeps fewer finished shapes in memory.
+
+# RE:Architecture Craft 1.7.1 (Minecraft 26.1.2)
+
+Bug fixes, and shapes now behave like the block they are made of. Existing worlds and builds load as before.
+
+## Changed
+- **A shape is mined like its material:** the same time, the same tools, and it only drops with a tool that is good enough.
+  A wooden roof wants an axe, an obsidian one a diamond pickaxe. Glass shapes still drop without Silk Touch. Shapes that an
+  area tool takes along always drop.
+- **Brushing the glow off makes a light go dark.** A glowstone shape without its glow used to give no light but still shone.
+- **Stone with the Glow Brush looks like stone.** Shapes that are not made of a light block still light up everything
+  around them, but no longer look like a lamp themselves, with and without shader packs. Lamps shine as before.
+
+## Recipes and drops
+- **The recipes work again.** The Sawbench, Chisel, Hammer, Glow Brush, Sawblade and Large Pulley could not be crafted
+  and did not show up in JEI: Minecraft had renamed its data folders and the files were still in the old ones.
+- The Sawbench and the Glaxx blocks drop themselves again, and the right tools dig them.
+- The six recipes now unlock in the recipe book.
+
+## Looks
+- **Round shapes look round.** Spheres, pillars, arches and balusters had patches of light and dark with hard edges, and roofs
+  were as bright as floors. They are shaded the way they were in GT: New Horizons.
+- Flat sides next to a curve no longer show a fan of light and dark triangles.
+- No more single wrong-coloured pixels along the edges of shapes.
+- **No more diagonal crease across faces**, easiest to see on glowing cubes and next to light: shapes are now shaded
+  like normal blocks.
+- **No more wrong block for a moment when placing a shape.** It has its shape and material from the first frame, and it
+  goes where the preview shows it.
+- Parts of a face no longer go missing where two shapes touch.
+- Leaves and other tinted materials have their colour in the hand, in the inventory and in the preview.
+- Connected glass no longer joins up through a Face Panel.
+- The Sawbench is shaded evenly.
+- With Sodium on NeoForge, sloped and glowing faces have no smudges of shadow.
+
+## Items
+- Fixed two ways to get material for free (taking a shape from a Sawbench another player had just emptied, and chiselling
+  a detail block made of two materials) and one to lose it (shift-clicking shapes into an almost full inventory).
+- The Sawbench window closes when the bench is broken.
+- A detail block with one piece left drops that piece, not a lookalike that does not stack.
+- Detail blocks with very many pieces no longer crash the game.
+
+## Copying buildings
+- **Shapes turn and mirror with their building**: structure blocks, schematics and WorldEdit. They used to keep
+  their old direction.
+
+## Other mods
+- **Construction Wands Revived and Construction Sticks** (NeoForge) copy the shape you click, turned the same way and
+  with its panels and glow, or place the shape in your other hand. They take exactly those shapes from your inventory,
+  and undo gives them back.
+- **Litematica and Forgematica:** the preview shows shapes with their real form, material and turn. Pick block and easy
+  place ask for the exact shape, and the material list counts each kind of shape by itself. Pasting with commands needs
+  the mod's NBT restore option.
+- **JEI** lists every shape and shows what the Sawbench cuts. **Jade** shows the tool for a shape's material, and its
+  name again.
+- **FTB Ultimine** takes only shapes of the same material along.
+- Machines that break blocks without asking for their data (GregTech's Block Breaker) no longer delete shapes.
+- Wands and other tools that know only "a shape" no longer put a stone roof tile down and take any shape for it.
+- Refined Storage's Constructor and the like place cover and strip pieces where they should instead of near the world's centre.
+
+## Building Gadgets 2 (NeoForge)
+- Copy, cut, paste, build and exchange keep the form, the material and the rotation of shapes, the gadget's preview shows
+  them, and building takes exactly the shape it places from your inventory.
+
+## Fabric
+- Breaking one piece off a detail block no longer turns the rest into a stone roof tile for a moment.
+- Claim and protection mods now have their say before a piece is broken off a detail block.
+- Reloading resource packs updates shapes.
+
+## Distant Horizons
+- Shapes in chunks you have just left keep their material in the far view more often. An unsupported version of Distant
+  Horizons no longer stops the game from starting.
+
 # RE:Architecture Craft 1.7.0 (Minecraft 26.1.2)
 
 First version for Minecraft 26.1.2, on NeoForge and Fabric (needs Java 25). Everything in the 1.20.1 release below

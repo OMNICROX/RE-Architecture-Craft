@@ -1,0 +1,13 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "gtnharch.mixin.iris",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "IrisTerrainMixin",
+    "SodiumQuadMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

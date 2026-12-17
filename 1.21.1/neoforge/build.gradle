@@ -36,14 +36,77 @@ neoForge {
 dependencies {
     // Distant Horizons API (compat in gtnharch.compat.DhCompat, only used when DH is installed)
     compileOnly "maven.modrinth:distanthorizons:${rootProject.dh_version}"
+    // FTB Ultimine (compat in gtnharch.neoforge.UltimineCompat, only used when it is installed)
+    compileOnly('curse.maven:ftb-ultimine-386134:10133110') { transitive = false }
+    compileOnly 'maven.modrinth:architectury-api:xGfBrBzj'
+    // -Pultimine, -Pnew (Not Enough Wands), -Pwandsmod (Building Wands), -Peffortless: test the dev client with them
+    if (project.hasProperty('ultimine')) {
+        runtimeOnly 'curse.maven:ftb-ultimine-386134:10133110'
+        runtimeOnly 'curse.maven:ftb-library-404465:10116940'
+        runtimeOnly 'maven.modrinth:architectury-api:xGfBrBzj'
+    }
+    if (project.hasProperty('new')) {
+        runtimeOnly 'maven.modrinth:not-enough-wands:9QrPJ9eG'
+        runtimeOnly 'maven.modrinth:mcjtylib:6g7v21eb'
+    }
+    if (project.hasProperty('wandsmod')) {
+        runtimeOnly 'maven.modrinth:building-wands:kk4q56y0'
+        runtimeOnly 'maven.modrinth:cloth-config:hKRoaPL6'
+    }
+    if (project.hasProperty('effortless')) {
+        runtimeOnly 'maven.modrinth:effortless-building:YxnBXtLv'
+    }
     compileOnly "maven.modrinth:jade:${rootProject.jade_neoforge_version}"
+    // -Pjade: test the dev client with Jade
+    if (project.hasProperty('jade')) {
+        runtimeOnly "maven.modrinth:jade:${rootProject.jade_neoforge_version}"
+    }
+    // JEI API (compat in gtnharch.compat.JeiCompat, only used when JEI is installed)
+    compileOnly "maven.modrinth:jei:${rootProject.jei_neoforge_version}"
+    // -Pjei: test the dev client with JEI
+    if (project.hasProperty('jei')) {
+        runtimeOnly "maven.modrinth:jei:${project.jei ?: rootProject.jei_neoforge_run}"
+        runtimeOnly "maven.modrinth:mezzconfig:${rootProject.mezzconfig_neoforge_version}"
+    }
+    // Create (compat in gtnharch.neoforge.CreateCompat, only used when it is installed)
+    compileOnly("maven.modrinth:create:${rootProject.create_version}") { transitive = false }
+    // -Pcreate: test the dev client with Create
+    if (project.hasProperty('create')) {
+        runtimeOnly "maven.modrinth:create:${rootProject.create_version}"
+    }
+    // Building Gadgets 2 (compat in gtnharch.neoforge.bg2, only used when it is installed)
+    compileOnly "curse.maven:building-gadgets-298187:${rootProject.building_gadgets_file}"
+    // -Pbg2: test the dev client with Building Gadgets 2
+    if (project.hasProperty('bg2')) {
+        runtimeOnly "curse.maven:building-gadgets-298187:${project.bg2 ?: rootProject.building_gadgets_file}"
+    }
+    // Forgematica and Carry On (gtnharch.compat, gtnharch.mixin: only used when they are installed)
+    compileOnly("maven.modrinth:forgematica:${rootProject.forgematica_version}") { transitive = false }
+    compileOnly("maven.modrinth:mafglib:${rootProject.mafglib_version}") { transitive = false }
+    compileOnly("maven.modrinth:carry-on:${rootProject.carryon_neoforge_version}") { transitive = false }
+    // -Plitematic, -Pcarryon: test the dev client with them
+    if (project.hasProperty('litematic')) {
+        runtimeOnly("maven.modrinth:forgematica:${rootProject.forgematica_version}") { transitive = false }
+        runtimeOnly("maven.modrinth:mafglib:${rootProject.mafglib_version}") { transitive = false }
+    }
+    if (project.hasProperty('carryon')) {
+        runtimeOnly("maven.modrinth:carry-on:${rootProject.carryon_neoforge_version}") { transitive = false }
+    }
     // -Pdh: test the dev client with Distant Horizons
     if (project.hasProperty('dh')) {
         runtimeOnly "maven.modrinth:distanthorizons:${rootProject.dh_version}"
     }
-    // -Psodium: test the dev client with Sodium
-    if (project.hasProperty('sodium')) {
-        runtimeOnly 'maven.modrinth:sodium:mc1.21.1-0.8.15-neoforge'
+    // -Psodium: test the dev client with Sodium; -Pshaders: with Iris too (put a shader pack in run/shaderpacks)
+    if (project.hasProperty('shaders')) {
+        runtimeOnly 'maven.modrinth:iris:1.8.14-beta.1+1.21.1-neoforge'
+    }
+    // -Pwand: test the dev client with Construction Sticks, or another of its family (-Pwand=curse.maven:construction-wands-revived-1395288:<file>)
+    if (project.hasProperty('wand')) {
+        runtimeOnly(project.wand ?: "maven.modrinth:construction-sticks:${rootProject.construction_sticks}") { transitive = false }
+    }
+    if (project.hasProperty('sodium') || project.hasProperty('shaders')) {
+        // Iris 1.8.14-beta.1 wants Sodium 0.8.13
+        runtimeOnly "maven.modrinth:sodium:mc1.21.1-${project.hasProperty('shaders') ? '0.8.13' : '0.8.15'}-neoforge"
     }
 }
 

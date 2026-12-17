@@ -1,0 +1,13 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "gtnharch.fabric.mixin.voxy",
+  "plugin": "gtnharch.fabric.mixin.VoxyMixins",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "VoxyIngestMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

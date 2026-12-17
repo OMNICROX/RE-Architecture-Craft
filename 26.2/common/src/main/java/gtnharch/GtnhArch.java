@@ -17,6 +17,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour.Properties;
+import net.minecraft.world.level.material.MapColor;
 
 /** The mod's objects. Each loader calls {@link #init} with its own {@link Registrar}. */
 public final class GtnhArch {
@@ -59,6 +60,7 @@ public final class GtnhArch {
       "shape",
       () -> shapeBlock.apply(
             bp("shape", Properties.of())
+               .mapColor(MapColor.STONE)
                .strength(1.5F, 6.0F)
                .sound(SoundType.STONE)
                .noOcclusion()
@@ -71,7 +73,7 @@ public final class GtnhArch {
          )
    );
    SAWBENCH = r.block(
-      "sawbench", () -> new SawbenchBlock(bp("sawbench", Properties.of()).strength(2.0F).sound(SoundType.WOOD).noOcclusion())
+      "sawbench", () -> new SawbenchBlock(bp("sawbench", Properties.of()).mapColor(MapColor.WOOD).strength(2.0F).sound(SoundType.WOOD).noOcclusion())
    );
       for (int var0 = 0; var0 < 16; var0++) {
          int var1 = var0;

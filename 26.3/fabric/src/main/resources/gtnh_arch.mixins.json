@@ -2,10 +2,10 @@
   "required": true,
   "minVersion": "0.8",
   "package": "gtnharch.fabric.mixin",
-  "plugin": "gtnharch.fabric.mixin.OptionalMixins",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
     "EntitySoundMixin",
+    "MapColorMixin",
     "BlockItemSoundMixin"
   ],
   "injectors": {
@@ -13,6 +13,7 @@
   },
   "client": [
     "BreakSoundMixin",
+    "BreakPieceMixin",
     "MiningSoundMixin",
     "BreakingCracksMixin"
   ]

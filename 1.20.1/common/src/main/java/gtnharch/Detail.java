@@ -22,7 +22,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraft.world.phys.shapes.Shapes;
 
 public final class Detail {
    public static final int COVER = 0;
@@ -93,13 +92,27 @@ public final class Detail {
 
    public static int codeOf(ItemStack var0) {
       CompoundTag var1 = var0.getTag();
-      return var1 != null && var1.contains("Detail") ? var1.getInt("Detail") : -1;
+      if (var1 != null && var1.contains("Detail")) {
+         int var2 = var1.getInt("Detail");
+         for (int var3 : ENTRIES) {
+            if (var2 == var3) {
+               return var2;
+            }
+         }
+      }
+      return -1;
    }
 
    public static InteractionResult use(UseOnContext var0, int var1) {
       Level var2 = var0.getLevel();
       Direction var3 = var0.getClickedFace();
       Vec3 var4 = var0.getClickLocation();
+      if (var0 instanceof net.minecraft.world.item.context.BlockPlaceContext machine) {
+         // a machine (Refined Storage's Constructor, AE2's Formation Plane) names the place, but hardly where in it: the middle
+         // of the side it places against
+         BlockPos cell = machine.getClickedPos();
+         var4 = new Vec3(cell.getX() + 0.5 - var3.getStepX() * 0.49, cell.getY() + 0.5 - var3.getStepY() * 0.49, cell.getZ() + 0.5 - var3.getStepZ() * 0.49);
+      }
       Vec3 var5 = var4.add((double)var3.getStepX() * 0.001, (double)var3.getStepY() * 0.001, (double)var3.getStepZ() * 0.001);
       BlockPos var6 = BlockPos.containing(var5);
       double[] var7 = new double[]{
@@ -128,6 +141,17 @@ public final class Detail {
             return InteractionResult.sidedSuccess(var2.isClientSide);
          }
       }
+   }
+
+   /** whether a click here puts the piece exactly where the wanted block (of one piece) has it */
+   static boolean stands(net.minecraft.world.phys.BlockHitResult hit, int code, ShapeData want) {
+      Direction side = hit.getDirection();
+      BlockPos pos = hit.getBlockPos();
+      Vec3 at = hit.getLocation().add(side.getStepX() * 0.001, side.getStepY() * 0.001, side.getStepZ() * 0.001);
+      if (!BlockPos.containing(at).equals(pos)) {
+         return false;
+      }
+      return Arrays.equals(orient(code, side, new double[]{at.x - pos.getX(), at.y - pos.getY(), at.z - pos.getZ()}), CarpGen.parse(want.extra()));
    }
 
    public static int[] orient(int var0, Direction var1, double[] var2) {
@@ -204,8 +228,8 @@ public final class Detail {
    }
 
    static boolean overlaps(int[] var0, int[] var1) {
-      for (byte var2 = 0; var2 + 6 < var1.length; var2 += 7) {
-         for (byte var3 = 0; var3 + 6 < var0.length; var3 += 7) {
+      for (int var2 = 0; var2 + 6 < var1.length; var2 += 7) {
+         for (int var3 = 0; var3 + 6 < var0.length; var3 += 7) {
             if (var1[var2] < var0[var3 + 3]
                && var1[var2 + 3] > var0[var3]
                && var1[var2 + 1] < var0[var3 + 4]
@@ -285,10 +309,10 @@ public final class Detail {
       ArrayList var4 = new ArrayList();
       ArrayList var5 = new ArrayList();
 
-      for (byte var6 = 0; var6 + 6 < var3.length; var6 += 7) {
+      for (int var6 = 0; var6 + 6 < var3.length; var6 += 7) {
          boolean var7 = false;
 
-         for (byte var8 = 0; var8 + 6 < var1.length; var8 += 7) {
+         for (int var8 = 0; var8 + 6 < var1.length; var8 += 7) {
             if (boxOverlaps(var1, var8, var3, var6) && inside(var3, var6, var1, var8)) {
                var7 = true;
             }
@@ -303,7 +327,7 @@ public final class Detail {
 
       ArrayList var17 = new ArrayList();
 
-      for (byte var18 = 0; var18 + 6 < var1.length; var18 += 7) {
+      for (int var18 = 0; var18 + 6 < var1.length; var18 += 7) {
          var17.add(new int[]{var1[var18], var1[var18 + 1], var1[var18 + 2], var1[var18 + 3], var1[var18 + 4], var1[var18 + 5]});
       }
 
@@ -355,7 +379,7 @@ public final class Detail {
             var21 = var23;
             var23 = null;
 
-            for (byte var30 = 6; var30 < var27.length; var30 += 7) {
+            for (int var30 = 6; var30 < var27.length; var30 += 7) {
                var27[var30] = 0;
             }
          } else if (!var25) {
@@ -407,21 +431,35 @@ public final class Detail {
       return var5;
    }
 
+   /** whether a shape may take this block's place: as the game has it, not that of snow more than a layer deep */
+   public static boolean givesWay(BlockState state) {
+      return state.canBeReplaced() && !(state.hasProperty(net.minecraft.world.level.block.SnowLayerBlock.LAYERS) && state.getValue(net.minecraft.world.level.block.SnowLayerBlock.LAYERS) > 1);
+   }
+
+   /** whether nobody stands where the piece goes */
+   private static boolean nobodyThere(Level level, BlockPos pos, int[] boxes) {
+      return level.isUnobstructed(null, ShapeBlock.shapeFor(new ShapeData(202, 0, 0, 0, 0, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), null, join(boxes)))
+         .move((double)pos.getX(), (double)pos.getY(), (double)pos.getZ()));
+   }
+
    static boolean tryAdd(Level var0, BlockPos var1, int[] var2, BlockState var3, Player var4) {
       BlockState var5 = var0.getBlockState(var1);
       boolean var6 = SawbenchMenu.emitsLight(var3);
       if (var5.is(GtnhArch.SHAPE.get()) && var0.getBlockEntity(var1) instanceof ShapeBE var7 && var7.data().shape() == 202) {
          ShapeData var14 = var7.data();
          Detail.Plan var15 = plan(var14, var2, var3);
-         if (var15 == null) {
+         if (var15 == null || !nobodyThere(var0, var1, var2)) {
             return false;
          } else if (var0.isClientSide) {
             return true;
+         } else if (!gtnharch.platform.Platform.allowed(var0, var1, var5, var4)) {
+            return false;
          } else {
             var7.setData(new ShapeData(202, 0, 0, 0, 0, var15.base(), var15.sec(), join(var15.all())));
             syncGlow(var0, var1, var14, var7.data());
+            ShapeBlock.sendAgain(var0, var1);
             if (var4 == null || !var4.getAbilities().instabuild) {
-               for (byte var16 = 0; var16 + 6 < var15.removed().length; var16 += 7) {
+               for (int var16 = 0; var16 + 6 < var15.removed().length; var16 += 7) {
                   ItemStack var17 = pieceItem(var15.removed(), var16, var14);
                   if (var4 != null) {
                      var4.getInventory().placeItemBackInInventory(var17);
@@ -434,11 +472,10 @@ public final class Detail {
             var0.getChunkSource().getLightEngine().checkBlock(var1);
             return true;
          }
-      } else if (!var5.canBeReplaced()) {
+      } else if (!givesWay(var5)) {
          return false;
       } else {
-         AABB var12 = aabb(var2).move(var1);
-         if (!var0.isUnobstructed(null, Shapes.create(var12))) {
+         if (!nobodyThere(var0, var1, var2)) {
             return false;
          } else if (var0.isClientSide) {
             return true;
@@ -449,11 +486,12 @@ public final class Detail {
                .defaultBlockState()
                .setValue(ShapeBlock.WATERLOGGED, Boolean.valueOf(var13))
                .setValue(ShapeBlock.GLOW, Boolean.valueOf(var6));
-            if (!var0.setBlock(var1, var9, 3)) {
+            if (!gtnharch.platform.Platform.allowed(var0, var1, var9, var4) || !var0.setBlock(var1, var9, 3)) {
                return false;
             } else {
                if (var0.getBlockEntity(var1) instanceof ShapeBE var10) {
                   var10.setData(new ShapeData(202, 0, 0, 0, 0, var3, null, join(var2)));
+                  ShapeBlock.sendAgain(var0, var1);
                }
 
                return true;
@@ -478,26 +516,6 @@ public final class Detail {
 
          var0.getChunkSource().getLightEngine().checkBlock(var1);
       }
-   }
-
-   static AABB aabb(int[] var0) {
-      double var1 = 16.0;
-      double var3 = 16.0;
-      double var5 = 16.0;
-      double var7 = 0.0;
-      double var9 = 0.0;
-      double var11 = 0.0;
-
-      for (byte var13 = 0; var13 + 6 < var0.length; var13 += 7) {
-         var1 = Math.min(var1, (double)var0[var13]);
-         var3 = Math.min(var3, (double)var0[var13 + 1]);
-         var5 = Math.min(var5, (double)var0[var13 + 2]);
-         var7 = Math.max(var7, (double)var0[var13 + 3]);
-         var9 = Math.max(var9, (double)var0[var13 + 4]);
-         var11 = Math.max(var11, (double)var0[var13 + 5]);
-      }
-
-      return new AABB(var1 / 16.0, var3 / 16.0, var5 / 16.0, var7 / 16.0, var9 / 16.0, var11 / 16.0);
    }
 
    static String join(int[] var0) {
@@ -528,7 +546,7 @@ public final class Detail {
          if (var8.is(GtnhArch.SHAPE.get()) && var0.getBlockEntity(var6) instanceof ShapeBE var10 && var10.data().shape() == 202) {
             var9 = plan(var10.data(), var7, var4) != null;
          } else {
-            var9 = var8.canBeReplaced();
+            var9 = givesWay(var8);
          }
 
          return new Detail.Preview(var6, var7, var9);
@@ -542,7 +560,7 @@ public final class Detail {
       int var7 = -1;
       double var8 = Double.MAX_VALUE;
 
-      for (byte var10 = 0; var10 + 6 < var2.length; var10 += 7) {
+      for (int var10 = 0; var10 + 6 < var2.length; var10 += 7) {
          AABB var11 = new AABB(
                (double)var2[var10] / 16.0,
                (double)var2[var10 + 1] / 16.0,
@@ -583,7 +601,7 @@ public final class Detail {
             BlockState var9 = var7[6] == 1 && var4.sec() != null ? var4.sec() : var4.base();
             boolean var10 = false;
 
-            for (byte var11 = 6; var11 < var8.length; var11 += 7) {
+            for (int var11 = 6; var11 < var8.length; var11 += 7) {
                var10 |= var8[var11] == 1;
             }
 
@@ -591,7 +609,7 @@ public final class Detail {
             BlockState var12 = var4.sec();
             boolean var13 = false;
 
-            for (byte var14 = 6; var14 < var8.length; var14 += 7) {
+            for (int var14 = 6; var14 < var8.length; var14 += 7) {
                var13 |= var8[var14] == 0;
             }
 
@@ -599,7 +617,7 @@ public final class Detail {
                var16 = var12;
                var12 = null;
 
-               for (byte var17 = 6; var17 < var8.length; var17 += 7) {
+               for (int var17 = 6; var17 < var8.length; var17 += 7) {
                   var8[var17] = 0;
                }
             } else if (!var10) {
@@ -609,6 +627,7 @@ public final class Detail {
             var2.setData(new ShapeData(202, 0, 0, 0, 0, var16, var12, join(var8)));
             if (!var0.isClientSide) {
                syncGlow(var0, var1, var4, var2.data());
+               ShapeBlock.sendAgain(var0, var1);
             }
 
             ItemStack var18 = ShapeItems.shape(202, var9, 1, SawbenchMenu.emitsLight(var9));

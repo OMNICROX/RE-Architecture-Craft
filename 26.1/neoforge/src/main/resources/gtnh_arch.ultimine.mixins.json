@@ -1,0 +1,13 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "gtnharch.neoforge.mixin.ultimine",
+  "plugin": "gtnharch.neoforge.mixin.UltimineMixins",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "ShapeContextMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

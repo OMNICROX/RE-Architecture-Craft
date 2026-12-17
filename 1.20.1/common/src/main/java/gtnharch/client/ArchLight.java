@@ -1,6 +1,5 @@
 package gtnharch.client;
 
-import java.lang.reflect.Method;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.BlockPos.MutableBlockPos;
@@ -9,43 +8,8 @@ import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.state.BlockState;
 
 public final class ArchLight {
-   private static Object irisApi;
-   private static Method irisInUse;
-   private static boolean irisTried;
-   private static volatile boolean shaderCache;
-   private static volatile long shaderAt;
 
    private ArchLight() {
-   }
-
-   public static boolean shaderPackInUse() {
-      long var0 = System.currentTimeMillis();
-      if (var0 - shaderAt < 500L) {
-         return shaderCache;
-      } else {
-         boolean var2 = false;
-
-         try {
-            synchronized (ArchLight.class) {
-               if (!irisTried) {
-                  irisTried = true;
-                  Class var4 = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
-                  irisApi = var4.getMethod("getInstance").invoke(null);
-                  irisInUse = var4.getMethod("isShaderPackInUse");
-               }
-            }
-
-            if (irisInUse != null) {
-               var2 = (Boolean)irisInUse.invoke(irisApi);
-            }
-         } catch (Throwable var7) {
-            irisInUse = null;
-         }
-
-         shaderCache = var2;
-         shaderAt = var0;
-         return var2;
-      }
    }
 
    public static float shade(double var0, double var2, double var4) {

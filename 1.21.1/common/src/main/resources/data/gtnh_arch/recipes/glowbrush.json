@@ -1,1 +1,0 @@
-{"type": "minecraft:crafting_shaped", "pattern": ["  G", " W ", "s  "], "key": {"G": {"item": "minecraft:glowstone_dust"}, "s": {"item": "minecraft:stick"}, "W": {"tag": "minecraft:wool"}}, "result": {"item": "gtnh_arch:glowbrush", "count": 1}}

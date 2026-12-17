@@ -37,11 +37,18 @@ public class FabricGtnhArch implements ModInitializer {
       Platform.HOLDER.set(new FabricPlatform());
       GtnhArch.init(new FabricRegistrar(), FabricShapeBlock::new, ShapeBE::new);
       if (gtnharch.platform.Platform.get().isModLoaded("distanthorizons")) {
-         gtnharch.compat.DhCompat.init();
+         gtnharch.compat.DhCompat.tryInit();
       }
-      // taking one piece off a detail block instead of breaking the whole block (Forge: onDestroyedByPlayer)
-      PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, be) ->
-         !(state.getBlock() instanceof ShapeBlock) || !ShapeBlock.breakDetailPiece(state, level, pos, player));
+      if (gtnharch.platform.Platform.get().isModLoaded("create")) {
+         CreateCompat.init();
+      }
+      // taking one piece off a detail block instead of breaking the whole block (Forge: onDestroyedByPlayer). Last in
+      // line: this does the breaking itself, so whoever protects the place has to have had its say before
+      ResourceLocation last = id("pieces");
+      PlayerBlockBreakEvents.BEFORE.addPhaseOrdering(net.fabricmc.fabric.api.event.Event.DEFAULT_PHASE, last);
+      PlayerBlockBreakEvents.BEFORE.register(last, (level, player, pos, state, be) ->
+         !(state.getBlock() instanceof ShapeBlock) || !ShapeBlock.breakDetailPiece(state, level, pos, player,
+            FabricShapeBlock.harvests(ShapeBlock.minedAs(level, pos, player), player.getMainHandItem()) || !ShapeBlock.minedByHand(level, pos, player)));
    }
 
    static ResourceLocation id(String path) {
@@ -115,6 +122,26 @@ public class FabricGtnhArch implements ModInitializer {
       @Override
       public boolean isModLoaded(String modId) {
          return FabricLoader.getInstance().isModLoaded(modId);
+      }
+
+      @Override
+      public String modVersion(String modId) {
+         return FabricLoader.getInstance().getModContainer(modId).map(mod -> mod.getMetadata().getVersion().getFriendlyString()).orElse(null);
+      }
+
+      @Override
+      public int modCount() {
+         return FabricLoader.getInstance().getAllMods().stream().filter(mod -> mod.getContainingMod().isEmpty()).mapToInt(mod -> 1).sum();
+      }
+
+      @Override
+      public String loader() {
+         return "Fabric " + this.modVersion("fabricloader") + ", Fabric API " + this.modVersion("fabric-api");
+      }
+
+      @Override
+      public boolean mayPlace(net.minecraft.world.level.Level level, BlockPos pos, net.minecraft.world.level.block.state.BlockState state, Player player) {
+         return Protection.mayPlace(level, pos, state, player);
       }
 
       @Override

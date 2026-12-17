@@ -34,7 +34,7 @@ public class NeoGtnhArch {
       Platform.HOLDER.set(new NeoPlatform());
       GtnhArch.init(new NeoRegistrar(), NeoShapeBlock::new, NeoShapeBE::new);
       if (gtnharch.platform.Platform.get().isModLoaded("distanthorizons")) {
-         gtnharch.compat.DhCompat.init();
+         gtnharch.compat.DhCompat.tryInit();
       }
       BLOCKS.register(bus);
       ITEMS.register(bus);
@@ -89,6 +89,28 @@ public class NeoGtnhArch {
       @Override
       public boolean isModLoaded(String modId) {
          return ModList.get().isLoaded(modId);
+      }
+
+      @Override
+      public String modVersion(String modId) {
+         return ModList.get().getModContainerById(modId).map(mod -> mod.getModInfo().getVersion().toString()).orElse(null);
+      }
+
+      @Override
+      public int modCount() {
+         return ModList.get().size();
+      }
+
+      @Override
+      public String loader() {
+         return "NeoForge " + this.modVersion("neoforge");
+      }
+
+      @Override
+      public boolean mayPlace(net.minecraft.world.level.Level level, BlockPos pos, net.minecraft.world.level.block.state.BlockState state, Player player) {
+         // a block put into an empty place is asked about by the game when the item has been used
+         return !level.getBlockState(pos).is(GtnhArch.SHAPE.get())
+            || !net.neoforged.neoforge.event.EventHooks.onBlockPlace(player, net.neoforged.neoforge.common.util.BlockSnapshot.create(level.dimension(), level, pos), net.minecraft.core.Direction.UP);
       }
 
       @Override

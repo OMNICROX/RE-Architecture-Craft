@@ -47,8 +47,8 @@ public final class PlacementPreview {
                   }
 
                   BlockPos var5 = var2.getBlockPos();
-                  BlockPos var6 = var1.level.getBlockState(var5).canBeReplaced() ? var5 : var5.relative(var2.getDirection());
-                  if (!var1.level.getBlockState(var6).canBeReplaced()) {
+                  BlockPos var6 = Detail.givesWay(var1.level.getBlockState(var5)) ? var5 : var5.relative(var2.getDirection());
+                  if (!Detail.givesWay(var1.level.getBlockState(var6))) {
                      return;
                   }
 
@@ -65,6 +65,7 @@ public final class PlacementPreview {
                   Mesh var13 = Geometry.mesh(new Geometry.Key(var35, var36.side(), var36.turn(), var36.offX(), 0, ShapeItems.extraOf(var34)));
                   BlockState var14 = ShapeItems.baseOf(var34);
                   TextureAtlasSprite var15 = ShapeModels.mat(var14).sprite();
+                  int tint = ShapeModels.tint(var14, var1.level, var6);
                   Vec3 var16 = camera.getPosition();
                   PoseStack var17 = pose;
                   var17.pushPose();
@@ -88,7 +89,7 @@ public final class PlacementPreview {
                      for (int[] var28 : var24) {
                         for (int var32 : var28) {
                            var20.addVertex(var18.pose(), (float)var22.pos[var32 * 3], (float)var22.pos[var32 * 3 + 1], (float)var22.pos[var32 * 3 + 2])
-                              .setColor(255, 255, 255, 128)
+                              .setColor(tint >> 16 & 0xFF, tint >> 8 & 0xFF, tint & 0xFF, 128)
                               .setUv(var15.getU((float) var22.uv[var32 * 2]), var15.getV((float) var22.uv[var32 * 2 + 1]))
                               .setOverlay(net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY)
                               .setLight(light)
@@ -122,6 +123,7 @@ public final class PlacementPreview {
 
          Mesh var32 = Geometry.mesh(new Geometry.Key(202, 0, 0, 0, 0, var7.toString()));
          TextureAtlasSprite var9 = ShapeModels.mat(var5).sprite();
+         int tint = ShapeModels.tint(var5, var1.level, var6.pos());
          Vec3 var10 = camera.getPosition();
          PoseStack var11 = pose;
          var11.pushPose();
@@ -134,9 +136,9 @@ public final class PlacementPreview {
          BufferSource var14 = var1.renderBuffers().bufferSource();
          int light = net.minecraft.client.renderer.LevelRenderer.getLightColor(var1.level, var12);
          VertexConsumer var15 = var14.getBuffer(ghost());
-         short var16 = 255;
-         int var17 = var6.ok() ? 255 : 80;
-         int var18 = var6.ok() ? 255 : 80;
+         int var16 = tint >> 16 & 0xFF;
+         int var17 = (tint >> 8 & 0xFF) * (var6.ok() ? 255 : 80) / 255;
+         int var18 = (tint & 0xFF) * (var6.ok() ? 255 : 80) / 255;
          int var19 = var6.ok() ? 140 : 120;
 
          for (Mesh.Face var21 : var32.faces) {

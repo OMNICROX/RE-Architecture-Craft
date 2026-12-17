@@ -27,24 +27,29 @@ import net.neoforged.neoforge.client.model.quad.BakedNormals;
 public final class ClientSetup {
    static {
       // NeoForge quads carry their own ambient-occlusion flag and vertex normals
-      ShapeModels.QUAD = (pos, uv, side, info, normals, ao) -> new BakedQuad(
+      ShapeModels.QUAD = (pos, uv, side, info, normals, colors, ao) -> new BakedQuad(
          pos[0], pos[1], pos[2], pos[3], uv[0], uv[1], uv[2], uv[3], side,
          new BakedQuad.MaterialInfo(
             info.sprite(), info.layer(), info.itemRenderType(), info.itemGlintRenderType(), info.itemGlintSpecialRenderType(),
             info.tintIndex(), info.shadeDirectionOverride(), info.lightEmission(), ao
          ),
          BakedNormals.of(normals[0], normals[1], normals[2], normals[3]),
-         BakedColors.DEFAULT
+         colors == null ? BakedColors.DEFAULT : BakedColors.of(colors[0], colors[1], colors[2], colors[3])
       );
    }
 
    /** 26.4: menu screens and item model types are client registries */
-   static final net.neoforged.neoforge.client.registries.DeferredClientRegister.MenuScreen SCREENS =
-      new net.neoforged.neoforge.client.registries.DeferredClientRegister.MenuScreen(GtnhArch.MODID);
+   static final net.neoforged.neoforge.client.registries.DependentDeferredRegister.MenuScreen SCREENS =
+      net.neoforged.neoforge.client.registries.DependentDeferredRegister.createMenuScreens(GtnhArch.MODID);
    static final net.neoforged.neoforge.registries.DeferredRegister<com.mojang.serialization.MapCodec<? extends net.minecraft.client.renderer.item.ItemModel.Unbaked>> ITEM_MODELS =
       net.neoforged.neoforge.registries.DeferredRegister.create(net.minecraft.client.core.registries.ClientRegistries.ITEM_MODEL_TYPE, GtnhArch.MODID);
 
    private ClientSetup() {
+   }
+
+   @SubscribeEvent
+   public static void onCommands(net.neoforged.neoforge.client.event.RegisterClientCommandsEvent e) {
+      e.getDispatcher().register(gtnharch.client.HelpMenu.command());
    }
 
    /** called from the mod constructor on the client */

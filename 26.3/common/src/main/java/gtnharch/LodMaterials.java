@@ -15,6 +15,19 @@ import net.minecraft.world.level.block.state.BlockState;
 public final class LodMaterials {
    private static final Map<Level, Map<Long, BlockState>> BY_LEVEL = Collections.synchronizedMap(new WeakHashMap<>());
 
+   /**
+    * Shapes that were just unloaded. A far-distance renderer works on a chunk a moment after the game has saved it, when
+    * its block entities may be gone already. Kept for a while, the oldest half goes first.
+    */
+   private static final Map<Level, Gone[]> GONE = Collections.synchronizedMap(new WeakHashMap<>());
+   private static final long KEEP_MS = 30000L;
+
+   /** two generations of them, so that nothing has to be searched for what is out of date */
+   private static final class Gone {
+      final long since = System.currentTimeMillis();
+      final Map<Long, BlockState> at = new ConcurrentHashMap<>();
+   }
+
    private LodMaterials() {
    }
 
@@ -36,8 +49,16 @@ public final class LodMaterials {
       Level level = be.getLevel();
       if (level != null) {
          Map<Long, BlockState> m = BY_LEVEL.get(level);
-         if (m != null) {
-            m.remove(be.getBlockPos().asLong());
+         BlockState was = m == null ? null : m.remove(be.getBlockPos().asLong());
+         if (was != null) {
+            synchronized (GONE) {
+               Gone[] g = GONE.computeIfAbsent(level, l -> new Gone[]{new Gone(), new Gone()});
+               if (System.currentTimeMillis() - g[0].since > KEEP_MS) {
+                  g[1] = g[0];
+                  g[0] = new Gone();
+               }
+               g[0].at.put(be.getBlockPos().asLong(), was);
+            }
          }
       }
    }
@@ -45,6 +66,20 @@ public final class LodMaterials {
    /** the material a shape at this position shows, or null; level is the Minecraft level object */
    public static BlockState get(Object level, int x, int y, int z) {
       Map<Long, BlockState> m = BY_LEVEL.get(level);
-      return m == null ? null : m.get(BlockPos.asLong(x, y, z));
+      long pos = BlockPos.asLong(x, y, z);
+      BlockState now = m == null ? null : m.get(pos);
+      if (now != null) {
+         return now;
+      }
+      Gone[] g = GONE.get(level);
+      if (g != null) {
+         for (Gone gone : new Gone[]{g[0], g[1]}) {
+            BlockState was = gone.at.get(pos);
+            if (was != null) {
+               return was;
+            }
+         }
+      }
+      return null;
    }
 }

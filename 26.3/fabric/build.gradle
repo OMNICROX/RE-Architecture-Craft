@@ -28,19 +28,54 @@ loom {
         client {
             source sourceSets.devtest
             // Sodium refuses the dev launcher's LWJGL snapshot on Linux; the check is only about old driver crashes
-            if (project.hasProperty('sodium')) vmArg '-Dsodium.checks.issue2561=false'
+            if (project.hasProperty('sodium') || project.hasProperty('shaders')) vmArg '-Dsodium.checks.issue2561=false'
             if (project.hasProperty('quickplay')) programArgs '--quickPlaySingleplayer', project.quickplay
         }
     }
 }
 
 dependencies {
+    // -Pnew (Not Enough Wands): test the dev client with it
+    if (project.hasProperty('new')) {
+        localRuntime 'maven.modrinth:not-enough-wands:BRNldfM3'
+        localRuntime 'maven.modrinth:mcjtylib:PQFrJ8Uc'
+        localRuntime 'maven.modrinth:forge-config-api-port:JpKvrr9J'
+    }
     // Distant Horizons API (compat in gtnharch.compat.DhCompat, only used when DH is installed)
     compileOnly "maven.modrinth:distanthorizons:${rootProject.dh_version}"
+    // -Pwandsmod (Building Wands), -Peffortless: test the dev client with them
+    if (project.hasProperty('wandsmod')) {
+        localRuntime 'maven.modrinth:building-wands:Ynbzvshx'
+        localRuntime 'maven.modrinth:cloth-config:vlfDgGDj'
+    }
+    if (project.hasProperty('effortless')) {
+        localRuntime 'maven.modrinth:effortless-building:R8eAP63A'
+    }
     minecraft "com.mojang:minecraft:${rootProject.minecraft_version}"
     implementation "net.fabricmc:fabric-loader:${rootProject.fabric_loader_version}"
     implementation "net.fabricmc.fabric-api:fabric-api:${rootProject.fabric_api_version}"
+    // Create Fly, Create for Fabric (gtnharch.fabric.CreateCompat, only used when it is installed)
+    compileOnly("maven.modrinth:create-fly:${rootProject.create_fly_version}") { transitive = false }
     compileOnly "maven.modrinth:jade:${rootProject.jade_fabric_version}"
+    // Litematica (gtnharch.mixin.litematica: only used when it is installed)
+    compileOnly("maven.modrinth:litematica:${rootProject.litematica_version}") { transitive = false }
+    compileOnly("maven.modrinth:malilib:${rootProject.malilib_version}") { transitive = false }
+    // -Plitematic: test the dev client with it
+    if (project.hasProperty('litematic')) {
+        localRuntime("maven.modrinth:litematica:${rootProject.litematica_version}") { transitive = false }
+        localRuntime("maven.modrinth:malilib:${rootProject.malilib_version}") { transitive = false }
+    }
+    // -Pjade: test the dev client with Jade
+    if (project.hasProperty('jade')) {
+        localRuntime "maven.modrinth:jade:${rootProject.jade_fabric_version}"
+    }
+    // JEI API (compat in gtnharch.compat.JeiCompat, only used when JEI is installed)
+    compileOnly "maven.modrinth:jei:${rootProject.jei_fabric_version}"
+    // -Pjei: test the dev client with JEI
+    if (project.hasProperty('jei')) {
+        localRuntime "maven.modrinth:jei:${project.jei ?: rootProject.jei_fabric_version}"
+        localRuntime "maven.modrinth:mezzconfig:${rootProject.mezzconfig_fabric_version}"
+    }
     // -Psodium: test the dev client with Sodium (0.6+ draws Fabric Rendering API models itself)
     // -Pdh / -Pvoxy: test the dev client with Distant Horizons or Voxy (Voxy needs Sodium: add -Psodium)
     if (project.hasProperty('dh')) {
@@ -48,6 +83,11 @@ dependencies {
     }
     if (project.hasProperty('voxy')) {
         localRuntime 'maven.modrinth:voxy:0.2.20-beta'
+    }
+    // -Pshaders: with Iris and the Sodium it wants (put a shader pack in run/shaderpacks)
+    if (project.hasProperty('shaders')) {
+        localRuntime 'maven.modrinth:iris:1.12.3+26.3-fabric'
+        localRuntime 'maven.modrinth:sodium:mc26.3-0.9.3-fabric'
     }
     if (project.hasProperty('sodium')) {
         // Voxy 0.2.20 wants Sodium 0.9.2

@@ -30,6 +30,8 @@ public class ShapeBakedModel implements IDynamicBakedModel {
    public static final ModelProperty<Map<RenderType, List<BakedQuad>>> QUADS = new ModelProperty<>();
    /** render type sets by the set of types a shape uses (a handful of combinations in practice) */
    private static final Map<java.util.Set<RenderType>, ChunkRenderTypeSet> TYPE_SETS = new java.util.concurrent.ConcurrentHashMap<>();
+   /** the quads of a shape that is drawn without a level (Building Gadgets' growing blocks), set around that drawing only */
+   public static Map<RenderType, List<BakedQuad>> standIn;
    private final BakedModel fallback;
 
    public ShapeBakedModel(BakedModel fallback) {
@@ -45,6 +47,9 @@ public class ShapeBakedModel implements IDynamicBakedModel {
    @Override
    public List<BakedQuad> getQuads(BlockState state, Direction side, RandomSource rand, ModelData data, RenderType type) {
       Map<RenderType, List<BakedQuad>> quads = side != null ? null : data.get(QUADS);
+      if (quads == null && side == null && type == null && standIn != null && net.minecraft.client.Minecraft.getInstance().isSameThread()) {
+         quads = standIn;
+      }
       if (quads == null) {
          return List.of();
       }

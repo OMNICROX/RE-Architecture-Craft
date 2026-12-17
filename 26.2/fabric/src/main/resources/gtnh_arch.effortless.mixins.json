@@ -1,0 +1,15 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "gtnharch.fabric.mixin.effortless",
+  "plugin": "gtnharch.fabric.mixin.EffortlessMixins",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "BuildPipelineMixin",
+    "PacketHandlerMixin",
+    "UndoManagerMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

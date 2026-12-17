@@ -1,0 +1,14 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "gtnharch.forge.mixin.botania",
+  "plugin": "gtnharch.forge.mixin.BotaniaMixins",
+  "compatibilityLevel": "JAVA_17",
+  "mixins": [
+    "BlackHoleTalismanMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "refmap": "gtnh_arch.refmap.json"
+}

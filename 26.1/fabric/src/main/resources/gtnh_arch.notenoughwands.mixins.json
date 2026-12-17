@@ -1,0 +1,14 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "gtnharch.fabric.mixin.notenoughwands",
+  "plugin": "gtnharch.fabric.mixin.NotEnoughWandsMixins",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "BuildingWandMixin",
+    "SwappingWandMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

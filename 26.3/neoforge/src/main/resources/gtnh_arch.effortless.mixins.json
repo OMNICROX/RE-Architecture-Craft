@@ -1,0 +1,15 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "gtnharch.neoforge.mixin.effortless",
+  "plugin": "gtnharch.neoforge.mixin.EffortlessMixins",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "BuildPipelineMixin",
+    "PacketHandlerMixin",
+    "UndoManagerMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

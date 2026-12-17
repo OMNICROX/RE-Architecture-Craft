@@ -11,6 +11,14 @@ public final class Mesh {
    private final List<double[]> verts = new ArrayList<>();
    private int expected;
 
+   private volatile java.util.BitSet smooth;
+
+   /** the faces the game's smooth lighting gets right, see {@link QuadOrder#smooth}; only for a finished mesh */
+   public java.util.BitSet smooth() {
+      java.util.BitSet s = this.smooth;
+      return s != null ? s : (this.smooth = QuadOrder.smooth(this));
+   }
+
    public void texture(int var1) {
       this.curMat = var1 >= 2 ? 1 : 0;
       this.curProjected = (var1 & 1) == 1;
@@ -41,6 +49,13 @@ public final class Mesh {
          double[] var3 = new double[var1 * 2];
          double[] var4 = new double[var1 * 3];
 
+         // one direction for the whole face: the corners of a curved one can look in two
+         V3 sum = V3.ZERO;
+         for (double[] v : this.verts) {
+            sum = sum.add(new V3(v[5], v[6], v[7]));
+         }
+         int facing = sum.facing();
+
          for (int var5 = 0; var5 < var1; var5++) {
             double[] var6 = this.verts.get(var5);
             var2[var5 * 3] = clean(var6[0]);
@@ -55,7 +70,7 @@ public final class Mesh {
                double var11 = var2[var5 * 3];
                double var13 = var2[var5 * 3 + 1];
                double var15 = var2[var5 * 3 + 2];
-               switch (new V3(var6[5], var6[6], var6[7]).facing()) {
+               switch (facing) {
                   case 0:
                      var7 = var11;
                      var9 = 1.0 - var15;
@@ -82,8 +97,9 @@ public final class Mesh {
                }
             }
 
-            var3[var5 * 2] = Math.max(0.0, Math.min(1.0, var7));
-            var3[var5 * 2 + 1] = Math.max(0.0, Math.min(1.0, var9));
+            // a face laid out by its place keeps its coordinates outside of the block until tile() has cut it
+            var3[var5 * 2] = this.curProjected ? var7 : Math.max(0.0, Math.min(1.0, var7));
+            var3[var5 * 2 + 1] = this.curProjected ? var9 : Math.max(0.0, Math.min(1.0, var9));
          }
 
          this.verts.clear();
@@ -91,6 +107,185 @@ public final class Mesh {
          var17.boundary = boundaryOf(var17);
          this.faces.add(var17);
       }
+   }
+
+   /**
+    * Cuts the faces that stick out of the block where the texture ends, so that it goes on there as it does on the next
+    * block. (They used to show the last line of pixels pulled along, and from afar the colours of the texture that lies
+    * next to it in the atlas.)
+    */
+   public void tile() {
+      List<Mesh.Face> out = null;
+      for (int i = 0; i < this.faces.size(); i++) {
+         Mesh.Face f = this.faces.get(i);
+         boolean outside = false;
+         for (double c : f.uv) {
+            outside |= c < -TILE_EPS || c > 1.0 + TILE_EPS;
+         }
+         if (outside && out == null) {
+            out = new ArrayList<>(this.faces.subList(0, i));
+         }
+         if (!outside) {
+            for (int k = 0; k < f.uv.length; k++) {
+               f.uv[k] = Math.max(0.0, Math.min(1.0, f.uv[k]));
+            }
+            if (out != null) {
+               out.add(f);
+            }
+            continue;
+         }
+         for (Mesh.Face a : slices(f, 0)) {
+            out.addAll(slices(a, 1));
+         }
+      }
+      if (out != null) {
+         this.faces.clear();
+         this.faces.addAll(out);
+         this.smooth = null;
+      }
+   }
+
+   private static final double TILE_EPS = 1.0E-5;
+
+   /** what needs the whole mesh; called once, when it is complete */
+   void finish() {
+      this.sinkSides();
+      for (Mesh.Face f : this.faces) {
+         straightenEdges(f);
+      }
+   }
+
+   /**
+    * Flat sides that stick out of the block and lie on its very side, like the top of a tall newel: the game gives a face
+    * there the light of the block next door, and inside a full block that is none. They were black. A hair inside of the
+    * block they get the light of their own place. A whole side goes in, not only the triangles that stick out: otherwise
+    * one half of it had another light than the other, with a slit in between. Only where no more than a narrow rim sticks
+    * out (capitals) does the rim go alone, and the side keeps its soft shadows.
+    */
+   private void sinkSides() {
+      double[] all = new double[6], out = new double[6];
+      int[] side = new int[this.faces.size()];
+      for (int i = 0; i < side.length; i++) {
+         Mesh.Face f = this.faces.get(i);
+         side[i] = -1;
+         if (QuadOrder.axisAligned(f)) {
+            int facing = f.geo.facing();
+            if (Math.abs(f.pos[facing < 2 ? 1 : facing < 4 ? 2 : 0] - (facing & 1)) < 1.0E-4) {
+               side[i] = facing;
+               double area = area(f);
+               all[facing] += area;
+               out[facing] += f.inBlock() ? 0.0 : area;
+            }
+         }
+      }
+      for (int i = 0; i < side.length; i++) {
+         if (side[i] >= 0 && (out[side[i]] > 0.1 * all[side[i]] || !this.faces.get(i).inBlock())) {
+            // (more than the 0.0001 that counts as lying on the side, and too little to see a gap)
+            this.faces.get(i).sink = 0.0003;
+         }
+      }
+   }
+
+   private static double area(Mesh.Face f) {
+      V3 sum = V3.ZERO, a = new V3(f.pos[0], f.pos[1], f.pos[2]);
+      for (int i = 1; i + 1 < f.count(); i++) {
+         V3 b = new V3(f.pos[i * 3], f.pos[i * 3 + 1], f.pos[i * 3 + 2]), c = new V3(f.pos[i * 3 + 3], f.pos[i * 3 + 4], f.pos[i * 3 + 5]);
+         sum = sum.add(b.sub(a).cross(c.sub(a)));
+      }
+      return sum.len() * 0.5;
+   }
+
+   /**
+    * A curve that goes on in the next block has to look the same way at the border on both sides. The models only know
+    * their own block, and their corners there leaned a little (7.5 degrees) towards it: a ball of eight blocks or a
+    * column of four showed a line at every border. A corner on a side of the block that looks nearly along that side
+    * looks exactly along it.
+    */
+   private static void straightenEdges(Mesh.Face f) {
+      if (f.geo == null) {
+         return;
+      }
+      boolean curved = false;
+      for (int i = 0; i < f.count(); i++) {
+         curved |= f.geo.x * f.nrm[i * 3] + f.geo.y * f.nrm[i * 3 + 1] + f.geo.z * f.nrm[i * 3 + 2] < 0.9999;
+      }
+      for (int i = 0; curved && i < f.count(); i++) {
+         boolean changed = false;
+         for (int k = i * 3; k < i * 3 + 3; k++) {
+            double p = f.pos[k], n = Math.abs(f.nrm[k]);
+            if ((Math.abs(p) < 0.002 || Math.abs(p - 1.0) < 0.002) && n > 1.0E-4 && n < 0.14) {
+               f.nrm[k] = 0.0;
+               changed = true;
+            }
+         }
+         if (changed) {
+            double x = f.nrm[i * 3], y = f.nrm[i * 3 + 1], z = f.nrm[i * 3 + 2], len = Math.sqrt(x * x + y * y + z * z);
+            for (int k = i * 3; k < i * 3 + 3; k++) {
+               f.nrm[k] /= len;
+            }
+         }
+      }
+   }
+
+   /** a face cut at the whole numbers of one texture coordinate, each piece moved into 0 to 1 */
+   private static List<Mesh.Face> slices(Mesh.Face f, int axis) {
+      double lo = Double.MAX_VALUE, hi = -Double.MAX_VALUE;
+      for (int i = 0; i < f.count(); i++) {
+         lo = Math.min(lo, f.uv[i * 2 + axis]);
+         hi = Math.max(hi, f.uv[i * 2 + axis]);
+      }
+      List<Mesh.Face> out = new ArrayList<>();
+      int first = (int) Math.floor(lo + TILE_EPS), last = Math.max(first + 1, (int) Math.ceil(hi - TILE_EPS));
+      for (int t = first; t < last; t++) {
+         List<double[]> poly = new ArrayList<>();
+         for (int i = 0; i < f.count(); i++) {
+            poly.add(new double[]{f.pos[i * 3], f.pos[i * 3 + 1], f.pos[i * 3 + 2], f.uv[i * 2], f.uv[i * 2 + 1], f.nrm[i * 3], f.nrm[i * 3 + 1], f.nrm[i * 3 + 2]});
+         }
+         if (t > first) {
+            poly = keep(poly, 3 + axis, t, 1.0);
+         }
+         if (t < last - 1) {
+            poly = keep(poly, 3 + axis, t + 1, -1.0);
+         }
+         int n = poly.size();
+         if (n < 3) {
+            continue;
+         }
+         double[] pos = new double[n * 3], uv = new double[n * 2], nrm = new double[n * 3];
+         for (int i = 0; i < n; i++) {
+            double[] p = poly.get(i);
+            System.arraycopy(p, 0, pos, i * 3, 3);
+            System.arraycopy(p, 3, uv, i * 2, 2);
+            System.arraycopy(p, 5, nrm, i * 3, 3);
+            uv[i * 2 + axis] = Math.max(0.0, Math.min(1.0, uv[i * 2 + axis] - t));
+         }
+         Mesh.Face piece = new Mesh.Face(f.mat, pos, uv, nrm);
+         piece.boundary = f.boundary;
+         piece.geo = f.geo;
+         out.add(piece);
+      }
+      return out;
+   }
+
+   /** the part of a polygon on one side (+1 above, -1 below) of a texture coordinate */
+   private static List<double[]> keep(List<double[]> poly, int at, double line, double side) {
+      List<double[]> out = new ArrayList<>();
+      for (int i = 0; i < poly.size(); i++) {
+         double[] p = poly.get(i), q = poly.get((i + 1) % poly.size());
+         double dp = (p[at] - line) * side, dq = (q[at] - line) * side;
+         if (dp >= -TILE_EPS) {
+            out.add(p);
+         }
+         if (dp > TILE_EPS && dq < -TILE_EPS || dp < -TILE_EPS && dq > TILE_EPS) {
+            double t = dp / (dp - dq);
+            double[] m = new double[p.length];
+            for (int k = 0; k < m.length; k++) {
+               m[k] = p[k] + (q[k] - p[k]) * t;
+            }
+            out.add(m);
+         }
+      }
+      return out;
    }
 
    private static double clean(double var0) {
@@ -166,6 +361,8 @@ public final class Mesh {
       public final V3 normal;
       public int boundary = -1;
       public V3 geo = null;
+      /** how far it is drawn into its block, against the way it looks, see {@link Mesh#finish} */
+      public double sink;
 
       Face(int var1, double[] var2, double[] var3, double[] var4) {
          this.mat = var1;
@@ -177,6 +374,16 @@ public final class Mesh {
 
       public int count() {
          return this.pos.length / 3;
+      }
+
+      /** whether all of it lies within its own block */
+      public boolean inBlock() {
+         for (double p : this.pos) {
+            if (p < -1.0E-4 || p > 1.0001) {
+               return false;
+            }
+         }
+         return true;
       }
    }
 }

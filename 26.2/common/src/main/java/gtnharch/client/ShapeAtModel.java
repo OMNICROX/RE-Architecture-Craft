@@ -37,6 +37,13 @@ public final class ShapeAtModel implements BlockStateModel, BlockStateModelPart 
       return new ShapeAtModel(ShapeModels.quads(key), ShapeModels.mat(key.base()).sprite());
    }
 
+   /** a shape with nothing around it; null gives a model without any faces */
+   public static BlockStateModel of(gtnharch.@Nullable ShapeData shape, boolean glow) {
+      ShapeModels.RenderKey key = ShapeModels.alone(shape == null
+         ? new gtnharch.ShapeData(0, 0, 0, 0, 0, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), null, "") : shape, glow);
+      return new ShapeAtModel(shape == null ? ShapeModels.Baked.EMPTY : ShapeModels.quads(key), ShapeModels.mat(key.base()).sprite());
+   }
+
    @Override
    public void collectParts(RandomSource random, List<BlockStateModelPart> output) {
       output.add(this);

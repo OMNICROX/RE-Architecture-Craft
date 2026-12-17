@@ -35,19 +35,28 @@ public class FabricShapeModel implements BlockStateModel, FabricBlockStateModel 
       if (key == null) {
          return;
       }
+      gtnharch.client.SoftGlow.begin(level, pos, state);
       ShapeModels.Baked baked = ShapeModels.quads(key);
       List<BakedQuad> quads = baked.quads();
       for (int i = 0; i < quads.size(); i++) {
          BakedQuad quad = quads.get(i);
          emitter.fromBakedQuad(quad);
-         if (baked.flat().get(i)) {
-            emitter.ambientOcclusion(TriState.FALSE);
-         }
+         // said outright: left to the renderer, a shape with its glow on would lose the soft shadows on its other materials
+         emitter.ambientOcclusion(baked.flat().get(i) ? TriState.FALSE : TriState.TRUE);
          if (quad.materialInfo().lightEmission() > 0) {
             emitter.emissive(true);
          }
+         int[] colors = baked.colors()[i];
+         if (colors != null) {
+            emitter.color(colors[0], colors[1], colors[2], colors[3]);
+         }
+         int[] corners = baked.corners()[i];
+         for (int c = 0; corners != null && c < 4; c++) {
+            emitter.normal(c, (byte) corners[c] / 127.0F, (byte) (corners[c] >> 8) / 127.0F, (byte) (corners[c] >> 16) / 127.0F);
+         }
          emitter.emit();
       }
+      gtnharch.client.SoftGlow.end();
    }
 
    @Override

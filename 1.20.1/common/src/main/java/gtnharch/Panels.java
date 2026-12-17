@@ -163,10 +163,7 @@ public record Panels(BlockState down, BlockState up, BlockState north, BlockStat
       CompoundTag p = tag.getCompound("Panels");
       BlockState[] s = new BlockState[6];
       for (int i = 0; i < 6; i++) {
-         if (p.contains(Integer.toString(i), 10)) {
-            BlockState state = NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(), p.getCompound(Integer.toString(i)));
-            s[i] = state.isAir() ? null : state;
-         }
+         s[i] = ShapeBE.readState(p, Integer.toString(i));
       }
       Panels panels = new Panels(s[0], s[1], s[2], s[3], s[4], s[5]);
       return panels.isEmpty() ? NONE : panels;

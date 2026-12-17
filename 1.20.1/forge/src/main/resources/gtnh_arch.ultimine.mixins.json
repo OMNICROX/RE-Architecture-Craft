@@ -1,0 +1,14 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "gtnharch.forge.mixin.ultimine",
+  "plugin": "gtnharch.forge.mixin.UltimineMixins",
+  "compatibilityLevel": "JAVA_17",
+  "mixins": [
+    "ShapeContextMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "refmap": "gtnh_arch.refmap.json"
+}

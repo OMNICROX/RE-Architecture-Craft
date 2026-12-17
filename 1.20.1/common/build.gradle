@@ -12,5 +12,12 @@ legacyForge {
 dependencies {
     // Distant Horizons API (compat in gtnharch.compat.DhCompat, only used when DH is installed)
     compileOnly "maven.modrinth:distanthorizons:${rootProject.dh_version}"
+    // Jade and JEI (compat in gtnharch.compat.JadeCompat and JeiCompat, only used when they are installed)
+    modCompileOnly "maven.modrinth:jade:${rootProject.jade_forge_version}"
+    modCompileOnly "maven.modrinth:jei:${rootProject.jei_forge_version}"
     compileOnly 'org.spongepowered:mixin:0.8.5'
+    // Litematica / Forgematica and Carry On (gtnharch.compat, gtnharch.mixin: only used when they are installed)
+    modCompileOnly("maven.modrinth:forgematica:${rootProject.forgematica_version}") { transitive = false }
+    modCompileOnly("maven.modrinth:mafglib:${rootProject.mafglib_version}") { transitive = false }
+    modCompileOnly("maven.modrinth:carry-on:${rootProject.carryon_forge_version}") { transitive = false }
 }

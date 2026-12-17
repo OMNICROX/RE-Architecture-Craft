@@ -1,0 +1,21 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "gtnharch.neoforge.mixin.wands",
+  "plugin": "gtnharch.neoforge.mixin.WandMixins",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "DestroySnapshotMixin",
+    "ExchangeJobMixin",
+    "ExchangeSelectMixin",
+    "ExchangeSnapshotMixin",
+    "JobMixin",
+    "PlaceSnapshotMixin",
+    "ReplaceSnapshotMixin",
+    "SupplierMixin",
+    "UtilMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

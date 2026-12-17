@@ -293,8 +293,13 @@ public final class Ctm {
       }
    }
 
+   /** null while the textures are loaded again (F3 + T, another resource pack): chunks are built meanwhile, and the game has none to give then */
    public static TextureAtlasSprite sprite(String var0, int var1) {
-      return Minecraft.getInstance().getTextureAtlas(InventoryMenu.BLOCK_ATLAS).apply(ResourceLocation.fromNamespaceAndPath("gtnh_arch", "block/ctm/glass/" + var0 + "/" + var1));
+      try {
+         return Minecraft.getInstance().getTextureAtlas(InventoryMenu.BLOCK_ATLAS).apply(ResourceLocation.fromNamespaceAndPath("gtnh_arch", "block/ctm/glass/" + var0 + "/" + var1));
+      } catch (IllegalStateException e) {
+         return null;
+      }
    }
 
    static Direction[] dirs(Direction var0) {
@@ -329,21 +334,24 @@ public final class Ctm {
          return true;
       } else if (var4.is(GtnhArch.SHAPE.get()) && var0.getBlockEntity(var1) instanceof ShapeBE var5) {
          ShapeData var12 = var5.data();
-         BlockState[] var7 = new BlockState[]{var12.base(), ShapeModels.effectiveSecondary(var12.base(), var12.sec())};
-         if (var7[0].getBlock() != var3 && var7[1].getBlock() != var3) {
-            return false;
-         } else {
-            Mesh var8 = Geometry.mesh(ShapeModels.geomKey(var0, var1, var12));
-            int var9 = var2.get3DDataValue();
-
-            for (Mesh.Face var11 : var8.faces) {
-               if ((var11.geo != null ? var11.geo : var11.normal).facing() == var9 && var7[var11.mat].getBlock() == var3) {
-                  return true;
-               }
-            }
-
+         BlockState[] mats = ShapeModels.materials(var12.base(), var12.sec(), var12.panels());
+         boolean any = false;
+         for (BlockState mat : mats) {
+            any |= mat != null && mat.getBlock() == var3;
+         }
+         if (!any) {
             return false;
          }
+
+         Geometry.Key key = ShapeModels.geomKey(var0, var1, var12);
+         for (Mesh.Face face : Geometry.mesh(key).faces) {
+            if ((face.geo != null ? face.geo : face.normal).facing() == var2.get3DDataValue()
+               && mats[ShapeModels.matOf(face, key, mats, var12.panels())].getBlock() == var3) {
+               return true;
+            }
+         }
+
+         return false;
       } else {
          return false;
       }
