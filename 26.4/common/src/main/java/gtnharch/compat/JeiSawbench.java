@@ -13,12 +13,10 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
+import gtnharch.compat.SawbenchPages.Sawing;
 
 /** The sawbench in JEI: material, arrow, shapes. */
-class JeiSawbench implements IRecipeCategory<JeiSawbench.Sawing> {
-   record Sawing(ItemStack material, ItemStack shapes) {
-   }
-
+class JeiSawbench implements IRecipeCategory<Sawing> {
    static final IRecipeType<Sawing> TYPE = IRecipeType.create(GtnhArch.MODID, "sawbench", Sawing.class);
    private final IDrawable icon, slot, arrow;
 

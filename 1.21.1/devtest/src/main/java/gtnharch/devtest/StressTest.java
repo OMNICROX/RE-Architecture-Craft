@@ -94,6 +94,8 @@ public final class StressTest {
          started = true;
          if ("stress2".equals(System.getenv("GTNH_ARCH_DEVTEST"))) {
             many();
+         } else if ("stress4".equals(System.getenv("GTNH_ARCH_DEVTEST"))) {
+            heavy();
          } else {
             all();
          }
@@ -1758,5 +1760,437 @@ public final class StressTest {
          check(e.getValue().equals(d), "on the client: " + e.getValue() + " is " + d + " at " + e.getKey());
       }
       System.out.println("[stress] " + there + " of " + PLACED.size() + " on the client, " + mc.getFps() + " fps");
+   }
+
+   // ---- stress4: heavier than stress2, and things the other modes never did
+
+   /** the 1/16 voxel grid is avoided on purpose: points that fall on a cell border tell nothing */
+   private static final double[] AT = {0.13, 0.31, 0.47, 0.69, 0.83, 0.96};
+   private static final int BIG = 96, BIG_LAYERS = 11;
+
+   private static void heavy() {
+      step("start", false, 60, StressTest::start);
+      step("see the whole field", true, 1, () -> mc.options.renderDistance().set(6));
+      step("pages for every block", false, 1, StressTest::pagesForEveryBlock);
+      step("every shape mirrored at the right plane", false, 1, StressTest::planesWrong);
+      step("turned and mirrored as a structure", false, 1, StressTest::structures);
+      step("cloned with /clone", false, 1, StressTest::cloned);
+      if (System.getenv("GTNH_ARCH_STRESS4_QUICK") != null) {
+         return;
+      }
+      BlockPos from = new BlockPos(X - BIG / 2, Y, Z);
+      step("a hundred thousand shapes", false, 200, () -> {
+         PLACED.clear();
+         long t = System.nanoTime();
+         for (int i = 0; i < BIG * BIG * BIG_LAYERS; i++) {
+            fill(RND, from.offset(i % BIG, i / BIG / BIG, i / BIG % BIG));
+         }
+         System.out.println("[stress] " + PLACED.size() + " shapes set in " + (System.nanoTime() - t) / 1000000L + " ms, server memory " + usedMb() + " MB");
+         sp.connection.teleport(X + 0.5, Y + 30, Z + BIG / 2 + 0.5, 0F, 90F);
+      });
+      step("all of them on the client", true, 5, StressTest::compareMany);
+      step("caches stay small", true, 1, StressTest::cachesBounded);
+      int storms = System.getenv("GTNH_ARCH_STRESS4_STORMS") == null ? 40 : Integer.parseInt(System.getenv("GTNH_ARCH_STRESS4_STORMS"));
+      for (int round = 0; round < storms; round++) {
+         int k = round;
+         step("storm " + k, false, 4, () -> storm(from, 2500));
+         if (k % 10 == 9) {
+            step("storm " + k + " on the client", true, 40, StressTest::compareMany);
+            step("caches after storm " + k, true, 1, StressTest::cachesBounded);
+         }
+         if (k == 15) {
+            step("resource reload in the storm", true, 1, () -> RELOAD = mc.reloadResourcePacks());
+         }
+         if (k == 25) {
+            step("options in the storm", true, 1, () -> spare(false, false));
+         }
+      }
+      step("options back", true, 40, () -> spare(true, true));
+      step("over the field", false, 40, () -> sp.connection.teleport(X + 0.5, Y + 30, Z + BIG / 2 + 0.5, 0F, 90F));
+      step("the same after the storm", true, 5, StressTest::compareMany);
+      step("fly over it", true, 1, () -> FLY = 0);
+      for (int i = 0; i < 12; i++) {
+         int k = i;
+         step("flying " + k, false, 10, () -> sp.connection.teleport(X - BIG / 2 + k * 8 + 0.5, Y + 20, Z + (k % 2) * BIG, k % 2 == 0 ? 0F : 180F, 50F));
+         step("frame time " + k, true, 1, () -> {
+            FLY = Math.max(FLY, mc.getFps() == 0 ? 0 : 1000 / Math.max(1, mc.getFps()));
+         });
+      }
+      step("slowest frame while flying", true, 1, () -> System.out.println("[stress] slowest frame while flying " + FLY + " ms (software drawing)"));
+      step("far away", false, 600, () -> sp.connection.teleport(X + 5000.5, Y + 8, Z - 4.5, 0F, 35F));
+      step("nothing kept when far away", true, 1, () -> {
+         check(PLACED.keySet().stream().noneMatch(p -> data(mc.level, p) != null), "still there on the client when far away");
+         cachesBounded();
+         int lod = lodEntries();
+         check(lod < 2000, "lod map still holds " + lod + " shapes far away");
+         System.gc();
+         System.out.println("[stress] far away: client memory " + usedMb() + " MB, lod entries " + lod);
+      });
+      step("back", false, 200, () -> sp.connection.teleport(X + 0.5, Y + 30, Z + BIG / 2 + 0.5, 0F, 90F));
+      step("the same after coming back", true, 5, StressTest::compareMany);
+      step("world closed and opened", true, 150, StressTest::reopen);
+      step("the same after opening the world", true, 5, StressTest::compareMany);
+      step("the same on the server", false, 5, () -> {
+         for (Map.Entry<BlockPos, ShapeData> e : PLACED.entrySet()) {
+            check(e.getValue().equals(data(level, e.getKey())), "saved: " + e.getValue() + " is " + data(level, e.getKey()));
+         }
+         clear(from, from.offset(BIG, BIG_LAYERS, BIG));
+      });
+   }
+
+   private static int FLY;
+
+   private static long usedMb() {
+      Runtime r = Runtime.getRuntime();
+      return (r.totalMemory() - r.freeMemory()) / 1048576L;
+   }
+
+   /** random changes all over the big field, like many players and machines at once */
+   private static void storm(BlockPos from, int n) {
+      BlockState[] m = materials();
+      for (int i = 0; i < n; i++) {
+         BlockPos p = from.offset(RND.nextInt(BIG), RND.nextInt(BIG_LAYERS), RND.nextInt(BIG));
+         int what = RND.nextInt(8);
+         ShapeData d = PLACED.get(p);
+         if (what == 0) {
+            level.setBlock(p, Blocks.AIR.defaultBlockState(), 3);
+            PLACED.remove(p);
+         } else if (what == 1) {
+            level.setBlock(p, (i % 2 == 0 ? Blocks.STONE : Blocks.GLOWSTONE).defaultBlockState(), 3);
+            PLACED.remove(p);
+         } else if (what == 2 && d != null) {
+            // glow brushed on or off
+            BlockState st = level.getBlockState(p);
+            level.setBlock(p, st.setValue(ShapeBlock.GLOW, !st.getValue(ShapeBlock.GLOW)), 3);
+         } else if (what == 3 && d != null && Panels.allowed(d.shape())) {
+            ShapeData nd = new ShapeData(d.shape(), d.side(), d.turn(), d.offX(), d.disc(), d.base(), d.sec(), d.extra(),
+               d.panels().with(RND.nextInt(6), m[RND.nextInt(m.length)]));
+            ((ShapeBE) level.getBlockEntity(p)).setData(nd);
+            PLACED.put(p, nd);
+         } else {
+            fill(RND, p);
+         }
+      }
+   }
+
+   private static void cachesBounded() {
+      String[][] limits = {{"QUADS", "16100"}, {"SIDES", "61000"}, {"COVERS", "21000"}};
+      for (String[] l : limits) {
+         try {
+            java.lang.reflect.Field f = ShapeModels.class.getDeclaredField(l[0]);
+            f.setAccessible(true);
+            int n = ((gtnharch.geom.Recent<?, ?>) f.get(null)).size();
+            check(n <= Integer.parseInt(l[1]), "cache " + l[0] + " holds " + n);
+            System.out.println("[stress] cache " + l[0] + " " + n);
+         } catch (ReflectiveOperationException e) {
+            check(false, "cache " + l[0] + ": " + e);
+         }
+      }
+   }
+
+   @SuppressWarnings("unchecked")
+   private static int lodEntries() {
+      try {
+         java.lang.reflect.Field f = gtnharch.LodMaterials.class.getDeclaredField("BY_LEVEL");
+         f.setAccessible(true);
+         int n = 0;
+         synchronized (f.get(null)) {
+            for (Map.Entry<Level, Map<Long, BlockState>> e : ((Map<Level, Map<Long, BlockState>>) f.get(null)).entrySet()) {
+               int near = 0, gone = 0, far = 0;
+               BlockPos spawn = e.getKey().getSharedSpawnPos();
+               for (long k : e.getValue().keySet()) {
+                  BlockPos p = BlockPos.of(k);
+                  if (Math.abs(p.getX() - X) < 200 && Math.abs(p.getZ() - Z) < 200) {
+                     near++;
+                     // a loaded chunk may keep its shapes: only those of unloaded chunks are a leak
+                     boolean unloaded = e.getKey().getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4) == null;
+                     gone += unloaded ? 1 : 0;
+                     far = unloaded ? Math.max(far, Math.max(Math.abs((p.getX() >> 4) - (spawn.getX() >> 4)), Math.abs((p.getZ() >> 4) - (spawn.getZ() >> 4)))) : far;
+                  }
+               }
+               System.out.println("[stress] lod " + (e.getKey().isClientSide() ? "client" : "server") + " level: " + e.getValue().size() + " entries, "
+                  + near + " in the field, " + gone + " of them in chunks that are not full, at most " + far + " chunks from spawn " + spawn);
+               // the server keeps chunks round the spawn in memory below full status, block entities and all: only the client counts
+               n += e.getKey().isClientSide() ? gone : 0;
+            }
+         }
+         return n;
+      } catch (ReflectiveOperationException e) {
+         check(false, "lod map: " + e);
+         return 0;
+      }
+   }
+
+   /** the recipe viewers' pages for every block of every mod: in, out and back */
+   private static void pagesForEveryBlock() {
+      long t = System.nanoTime();
+      List<ItemStack> all = gtnharch.compat.SawbenchPages.materials();
+      int pages = 0;
+      for (ItemStack m : all) {
+         Block b = gtnharch.compat.SawbenchPages.material(m);
+         List<gtnharch.compat.SawbenchPages.Sawing> list = gtnharch.compat.SawbenchPages.of(b);
+         check(list.size() == gtnharch.compat.SawbenchPages.shapes().length + Detail.ENTRIES.length, "pages of " + b + ": " + list.size());
+         for (gtnharch.compat.SawbenchPages.Sawing s : list) {
+            pages++;
+            check(s.material().getCount() > 0 && s.shapes().getCount() > 0, "empty page of " + b);
+            gtnharch.compat.SawbenchPages.Sawing back = gtnharch.compat.SawbenchPages.madeInto(s.shapes());
+            check(back != null && same(back.shapes(), s.shapes()) && same(back.material(), s.material())
+               && back.material().getCount() == s.material().getCount(), "page back: " + s.shapes() + " of " + b);
+         }
+      }
+      // what other mods or old worlds may hand over
+      ItemStack[] odd = {new ItemStack(GtnhArch.SHAPE_ITEM.get()), new ItemStack(GtnhArch.CLADDING.get()), new ItemStack(Items.STONE),
+         ShapeItems.shape(30, Blocks.STONE.defaultBlockState(), 1, false), ShapeItems.shape(5, Blocks.WATER.defaultBlockState(), 1, false),
+         ShapeItems.shape(5, Blocks.CHEST.defaultBlockState(), 1, false), ShapeItems.cladding(Blocks.AIR.defaultBlockState(), 1), ItemStack.EMPTY};
+      for (ItemStack o : odd) {
+         try {
+            gtnharch.compat.SawbenchPages.Sawing s = gtnharch.compat.SawbenchPages.madeInto(o);
+            check(s == null || gtnharch.compat.SawbenchPages.material(s.material()) != null, "odd stack gives a page for a block the bench refuses: " + o);
+         } catch (Throwable e) {
+            check(false, "odd stack " + o + " threw " + e);
+         }
+      }
+      System.out.println("[stress] " + pages + " pages of " + all.size() + " blocks in " + (System.nanoTime() - t) / 1000000L + " ms");
+   }
+
+   /** a building saved as a structure and placed in all eight ways: every shape must turn and mirror with it */
+   private static void structures() {
+      BlockPos from = new BlockPos(X, Y, Z + 40);
+      int n = 7;
+      List<Integer> s = shapes();
+      BlockState[] m = materials();
+      int i = 0;
+      for (BlockPos p : BlockPos.betweenClosed(from, from.offset(n - 1, 2, n - 1))) {
+         int shape = s.get(i++ % s.size());
+         put(p.immutable(), new ShapeData(shape, RND.nextInt(6), RND.nextInt(4), 0, 0, m[RND.nextInt(m.length)], null, "",
+            RND.nextInt(4) == 0 && Panels.allowed(shape) ? Panels.NONE.with(RND.nextInt(6), m[RND.nextInt(m.length)]) : Panels.NONE));
+      }
+      net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate t = new net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate();
+      t.fillFromWorld(level, from, new net.minecraft.core.Vec3i(n, 3, n), false, null);
+      int k = 0;
+      for (net.minecraft.world.level.block.Mirror mirror : net.minecraft.world.level.block.Mirror.values()) {
+         for (net.minecraft.world.level.block.Rotation rot : net.minecraft.world.level.block.Rotation.values()) {
+            BlockPos to = new BlockPos(X + 20 + k++ * 12, Y, Z + 60);
+            clear(to.offset(-8, 0, -8), to.offset(8, 3, 8));
+            net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings set = new net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings()
+               .setMirror(mirror).setRotation(rot);
+            t.placeInWorld(level, to, to, set, net.minecraft.util.RandomSource.create(1L), 3);
+            int bad = 0;
+            for (BlockPos p : BlockPos.betweenClosed(from, from.offset(n - 1, 2, n - 1))) {
+               VoxelShape before = level.getBlockState(p).getShape(level, p);
+               for (double ax : AT) {
+                  for (double ay : AT) {
+                     for (double az : AT) {
+                        Vec3 local = new Vec3(p.getX() - from.getX() + ax, p.getY() - from.getY() + ay, p.getZ() - from.getZ() + az);
+                        Vec3 w = net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.transform(local, mirror, rot, BlockPos.ZERO).add(to.getX(), to.getY(), to.getZ());
+                        BlockPos q = BlockPos.containing(w);
+                        boolean was = inside(before, ax, ay, az);
+                        boolean is = inside(level.getBlockState(q).getShape(level, q), w.x - q.getX(), w.y - q.getY(), w.z - q.getZ());
+                        if (was != is) {
+                           bad++;
+                        }
+                     }
+                  }
+               }
+               if (bad > 9 && check(false, mirror + " " + rot + ": " + bad + " of 216 points differ, " + ShapeItems.title(data(level, p).shape()) + " " + data(level, p) + " placed as " + data(level, BlockPos.containing(
+                  net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.transform(Vec3.atCenterOf(p).subtract(from.getX(), from.getY(), from.getZ()), mirror, rot, BlockPos.ZERO).add(to.getX(), to.getY(), to.getZ()))))) {
+               }
+               ShapeData was = data(level, p);
+               BlockPos q0 = BlockPos.containing(net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.transform(Vec3.atCenterOf(p).subtract(from.getX(), from.getY(), from.getZ()), mirror, rot, BlockPos.ZERO).add(to.getX(), to.getY(), to.getZ()));
+               ShapeData now = data(level, q0);
+               boolean meshSame = was != null && now != null && (mirror != net.minecraft.world.level.block.Mirror.NONE && NEARLY_SYMMETRIC.contains(was.shape()) || sameMesh(was, now, mirror, rot));
+               check(meshSame, "drawn shape differs after " + mirror + " " + rot + ": " + (was == null ? "?" : ShapeItems.title(was.shape())) + " " + was + " -> " + now);
+               if (bad > 0 && meshSame) {
+                  OUTLINE_ONLY++;
+               }
+               check(bad <= 9, "same shape");
+               bad = 0;
+            }
+            clear(to.offset(-8, 0, -8), to.offset(8, 3, 8));
+         }
+      }
+      clear(from, from.offset(n, 3, n));
+   }
+
+   private static int OUTLINE_ONLY;
+
+   /** the drawn mesh of a turned shape is the original mesh turned the same way: the area of the faces facing each
+    *  direction must match (faces are cut at texture edges, which differ by turn, so corners can't be compared) */
+   private static boolean sameMesh(ShapeData a, ShapeData b, net.minecraft.world.level.block.Mirror mirror, net.minecraft.world.level.block.Rotation rot) {
+      java.util.Map<String, Double> ma = areas(a, mirror, rot), mb = areas(b, net.minecraft.world.level.block.Mirror.NONE, net.minecraft.world.level.block.Rotation.NONE);
+      java.util.Set<String> keys = new java.util.TreeSet<>(ma.keySet());
+      keys.addAll(mb.keySet());
+      for (String k : keys) {
+         if (Math.abs(ma.getOrDefault(k, 0.0) - mb.getOrDefault(k, 0.0)) > 1.0E-3) {
+            System.out.println("[stress]   facing " + k + ": " + ma.getOrDefault(k, 0.0) + " turned vs " + mb.getOrDefault(k, 0.0) + " placed");
+            return false;
+         }
+      }
+      return true;
+   }
+
+   /** every shape mirrored at the plane the turning code uses for it must give itself (or its counterpart) back */
+   static int planesWrong() {
+      int[][][] planes = {gtnharch.geom.Turns.MIRROR, {{1, 0, 0}, {0, 1, 0}, {0, 0, -1}}, {{1, 0, 0}, {0, -1, 0}, {0, 0, 1}},
+         {{0, 0, 1}, {0, 1, 0}, {1, 0, 0}}, {{0, 0, -1}, {0, 1, 0}, {-1, 0, 0}}};
+      int wrong = 0;
+      for (int shape = 0; shape < gtnharch.geom.ShapeTable.COUNT; shape++) {
+         java.util.Map<String, Double> self = areas(shape, null), other = areas(gtnharch.geom.Turns.counterpart(shape), null);
+         if (self.isEmpty()) {
+            continue;
+         }
+         StringBuilder fit = new StringBuilder();
+         gtnharch.geom.Voxels.Result vs = gtnharch.geom.Voxels.of(gtnharch.geom.Geometry.mesh(new gtnharch.geom.Geometry.Key(shape, 0, 0, 0, 0, "")));
+         gtnharch.geom.Voxels.Result vo = gtnharch.geom.Voxels.of(gtnharch.geom.Geometry.mesh(new gtnharch.geom.Geometry.Key(gtnharch.geom.Turns.counterpart(shape), 0, 0, 0, 0, "")));
+         StringBuilder cells = new StringBuilder();
+         for (int i = 0; i < planes.length; i++) {
+            int off = cellsOff(vs, vo, planes[i]);
+            cells.append(' ').append(off);
+            // the voxel grid is not exactly the same turned (a few cells on slopes): the faces must match exactly, the cells nearly
+            if (close(areas(shape, planes[i]), other) && off <= 24) {
+               fit.append(i);
+            }
+         }
+         int[][] used = gtnharch.geom.Turns.plane(shape);
+         int u = -1;
+         for (int i = 0; i < planes.length; i++) {
+            if (java.util.Arrays.deepEquals(planes[i], used)) {
+               u = i;
+            }
+         }
+         boolean ok = fit.indexOf(String.valueOf(u)) >= 0;
+         if (fit.length() == 0) {
+            // the model itself is not quite symmetric (GTNH's mouldings): the plane that leaves the fewest cells off is the best there is
+            String[] each = cells.toString().trim().split(" ");
+            int best = Integer.MAX_VALUE;
+            for (String e : each) {
+               best = Math.min(best, Integer.parseInt(e));
+            }
+            ok = Integer.parseInt(each[u]) == best;
+            NEARLY_SYMMETRIC.add(shape);
+         }
+         if (!ok) {
+            wrong++;
+         }
+         if (System.getenv("GTNH_ARCH_PLANES_ALL") != null) {
+            System.out.println("[stress]   shape " + shape + " " + ShapeItems.title(shape) + " plane " + u + " fits " + fit + " cells" + cells);
+         }
+         check(ok, "shape " + shape + " " + ShapeItems.title(shape) + " is mirrored at plane " + u + ", fits " + (fit.length() == 0 ? "none" : fit) + ", cells off per plane" + cells);
+      }
+      return wrong;
+   }
+
+   /** shapes no plane mirrors exactly: their drawn mesh may differ a little after a mirror */
+   private static final java.util.Set<Integer> NEARLY_SYMMETRIC = new java.util.HashSet<>();
+
+   private static int cellsOff(gtnharch.geom.Voxels.Result a, gtnharch.geom.Voxels.Result b, int[][] p) {
+      int n = gtnharch.geom.Voxels.N, off = 0;
+      for (int x = 0; x < n; x++) {
+         for (int y = 0; y < n; y++) {
+            for (int z = 0; z < n; z++) {
+               double cx = x + 0.5 - n / 2.0, cy = y + 0.5 - n / 2.0, cz = z + 0.5 - n / 2.0;
+               int tx = (int) Math.floor(p[0][0] * cx + p[0][1] * cy + p[0][2] * cz + n / 2.0);
+               int ty = (int) Math.floor(p[1][0] * cx + p[1][1] * cy + p[1][2] * cz + n / 2.0);
+               int tz = (int) Math.floor(p[2][0] * cx + p[2][1] * cy + p[2][2] * cz + n / 2.0);
+               if (a.at(x, y, z) != b.at(tx, ty, tz)) {
+                  off++;
+               }
+            }
+         }
+      }
+      return off;
+   }
+
+   private static boolean close(java.util.Map<String, Double> a, java.util.Map<String, Double> b) {
+      java.util.Set<String> keys = new java.util.TreeSet<>(a.keySet());
+      keys.addAll(b.keySet());
+      for (String k : keys) {
+         if (Math.abs(a.getOrDefault(k, 0.0) - b.getOrDefault(k, 0.0)) > 1.0E-3) {
+            return false;
+         }
+      }
+      return true;
+   }
+
+   private static java.util.Map<String, Double> areas(int shape, int[][] plane) {
+      gtnharch.geom.Mesh m = gtnharch.geom.Geometry.mesh(new gtnharch.geom.Geometry.Key(shape, 0, 0, 0, 0, ""));
+      java.util.Map<String, Double> out = new java.util.TreeMap<>();
+      if (m == null) {
+         return out;
+      }
+      for (gtnharch.geom.Mesh.Face f : m.faces) {
+         int n = f.pos.length / 3;
+         Vec3[] v = new Vec3[n];
+         for (int i = 0; i < n; i++) {
+            double x = f.pos[i * 3] - 0.5, y = f.pos[i * 3 + 1] - 0.5, z = f.pos[i * 3 + 2] - 0.5;
+            v[i] = plane == null ? new Vec3(x, y, z) : new Vec3(plane[0][0] * x + plane[0][1] * y + plane[0][2] * z,
+               plane[1][0] * x + plane[1][1] * y + plane[1][2] * z, plane[2][0] * x + plane[2][1] * y + plane[2][2] * z);
+         }
+         Vec3 sum = Vec3.ZERO;
+         for (int i = 1; i + 1 < n; i++) {
+            sum = sum.add(v[i].subtract(v[0]).cross(v[i + 1].subtract(v[0])));
+         }
+         if (sum.length() < 2.0E-9) {
+            continue;
+         }
+         Vec3 nn = sum.normalize().scale(plane == null ? 1 : -1);
+         out.merge(String.format("%.2f %.2f %.2f", nn.x + 0.0, nn.y + 0.0, nn.z + 0.0).replace("-0.00", "0.00"), sum.length() / 2, Double::sum);
+      }
+      return out;
+   }
+
+   private static java.util.Map<String, Double> areas(ShapeData d, net.minecraft.world.level.block.Mirror mirror, net.minecraft.world.level.block.Rotation rot) {
+      gtnharch.geom.Mesh m = gtnharch.geom.Geometry.mesh(new gtnharch.geom.Geometry.Key(d.shape(), d.side(), d.turn(), d.offX(), 0, d.extra()));
+      java.util.Map<String, Double> out = new java.util.TreeMap<>();
+      for (gtnharch.geom.Mesh.Face f : m.faces) {
+         int n = f.pos.length / 3;
+         Vec3[] v = new Vec3[n];
+         for (int i = 0; i < n; i++) {
+            v[i] = net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.transform(new Vec3(f.pos[i * 3], f.pos[i * 3 + 1], f.pos[i * 3 + 2]), mirror, rot, BlockPos.ZERO);
+         }
+         Vec3 sum = Vec3.ZERO;
+         for (int i = 1; i + 1 < n; i++) {
+            sum = sum.add(v[i].subtract(v[0]).cross(v[i + 1].subtract(v[0])));
+         }
+         double area = sum.length() / 2;
+         if (area < 1.0E-9) {
+            continue;
+         }
+         Vec3 nn = sum.normalize();
+         // a mirror turns the winding round: the normal then points the other way
+         if (mirror != net.minecraft.world.level.block.Mirror.NONE) {
+            nn = nn.scale(-1);
+         }
+         String k = String.format("%.2f %.2f %.2f", nn.x + 0.0, nn.y + 0.0, nn.z + 0.0).replace("-0.00", "0.00");
+         out.merge(k, area, Double::sum);
+      }
+      return out;
+   }
+
+   private static boolean inside(VoxelShape s, double x, double y, double z) {
+      for (AABB b : s.toAabbs()) {
+         if (x > b.minX && x < b.maxX && y > b.minY && y < b.maxY && z > b.minZ && z < b.maxZ) {
+            return true;
+         }
+      }
+      return false;
+   }
+
+   /** /clone copies the block entity: the copy must be the same shape */
+   private static void cloned() {
+      BlockPos from = new BlockPos(X, Y, Z + 80);
+      Map<BlockPos, ShapeData> here = new LinkedHashMap<>();
+      for (BlockPos p : BlockPos.betweenClosed(from, from.offset(5, 2, 5))) {
+         fill(RND, p.immutable());
+         here.put(p.immutable(), PLACED.remove(p.immutable()));
+      }
+      cmd("clone " + from.getX() + " " + from.getY() + " " + from.getZ() + " " + (from.getX() + 5) + " " + (from.getY() + 2) + " " + (from.getZ() + 5) + " "
+         + (from.getX() + 10) + " " + from.getY() + " " + from.getZ());
+      for (Map.Entry<BlockPos, ShapeData> e : here.entrySet()) {
+         check(e.getValue().equals(data(level, e.getKey().offset(10, 0, 0))), "cloned: " + e.getValue() + " is " + data(level, e.getKey().offset(10, 0, 0)));
+      }
+      cmd("fill " + from.getX() + " " + from.getY() + " " + from.getZ() + " " + (from.getX() + 15) + " " + (from.getY() + 2) + " " + (from.getZ() + 5) + " air");
+      check(level.getBlockEntity(from) == null && level.getBlockEntity(from.offset(10, 0, 0)) == null, "block entity left after /fill air");
+      clear(from, from.offset(15, 3, 5));
    }
 }

@@ -1,3 +1,29 @@
+# RE:Architecture Craft 1.8.1
+
+## Recipe viewers
+
+- **The Sawbench in JEI, EMI and NEI Rewrite works with every block now, the way AE2 shows its facades.** Look up the uses (U) of any block the Sawbench takes and you get every shape and detail piece made of it; look up the recipe (R) of a shape of any material and you get its page. Before, only oak planks had pages.
+- Nothing extra is loaded up front: the pages of other blocks are made when you look one up, so big modpacks don't get tens of thousands of recipes.
+- **EMI has its own Sawbench pages** (it used to show only what JEI gave it). EMI can't make pages on demand, so each shape has one page that turns through all the blocks; the shape shown always matches the block shown.
+- Every shape is in the item list on the right, searchable with `@gtnh_arch` or by name.
+
+## Looks
+
+- Cornice LH and RH had three corners whose lighting pointed the wrong way. Fixed in the model data; you won't see a difference in most light.
+- A Plain Inner Corner Balustrade mirrored with a structure, a schematic or a copy-paste tool came out as a different corner. It mirrors right now.
+
+## Shader packs
+
+- **Glowing shapes and detail blocks cast their lamp's colour of light now, like the full lamp next to them.** With a shader pack that colours light (Complementary, Euphoria Patches and others), a red lamp cut into a shape or put into a detail block gave off plain warm light, because Iris only saw "a shape". Iris now gets the lamp's own block for the faces that glow, and the shape's plain material for everything else. 1.20.1 Forge already did this with Oculus; it works on every version with Iris now, including the older Iris 1.8.8 on Fabric 1.21.1.
+- **Lamps the shader pack doesn't know cast their colour too.** Packs only know the lamps on their own list. A full-block lamp that is missing from it now counts as the listed lamp of the same mod with the closest colour, and a lamp inside a shape takes the closest listed lamp of any mod. It is the closest colour the pack has, not always the exact one.
+- **Options: `config/gtnh_arch-client.toml`.** Turn the coloured light of shapes off, choose how unknown lamps are matched, or leave a mod's lamps alone. Until now only 1.20.1 Forge had this file; it is the same one. Changes count after reloading the shader pack.
+- The report from `/rearch` names these options.
+
+## Performance
+
+- Very big builds with more than 8,000 different finished shapes redraw faster: the mod forgets the shapes it hasn't needed lately instead of all of them at once.
+- With Distant Horizons or Voxy, the game kept a note of every shape you had seen after you teleported, flew or threw an ender pearl far away, until you left the world. Those notes are let go now.
+
 # RE:Architecture Craft 1.8.0 (Minecraft 1.21.1)
 
 Smooth curves with shader packs, a help menu, and a lot of fixes. Worlds and builds from 1.7.1 load as before.

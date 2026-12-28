@@ -20,4 +20,5 @@ dependencies {
     // Jade and JEI (compat in gtnharch.compat.JadeCompat and JeiCompat, only used when they are installed)
     compileOnly "maven.modrinth:jade:${rootProject.jade_neoforge_version}"
     compileOnly "maven.modrinth:jei:${rootProject.jei_neoforge_version}"
+    compileOnly "maven.modrinth:emi:${rootProject.emi_neoforge_version}"
 }

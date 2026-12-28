@@ -32,6 +32,7 @@ import net.neoforged.neoforge.client.model.data.ModelData;
 @EventBusSubscriber(modid = GtnhArch.MODID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class ClientSetup {
    static {
+      gtnharch.ArchConfig.setSource(new gtnharch.ConfigFile(net.neoforged.fml.loading.FMLPaths.CONFIGDIR.get(), false));
       // NeoForge's way of the loader hooks in the shared model code
       ShapeModels.RENDER_TYPE = (state, model) -> {
          Iterator<RenderType> it = model.getRenderTypes(state, RandomSource.create(42L), ModelData.EMPTY).iterator();

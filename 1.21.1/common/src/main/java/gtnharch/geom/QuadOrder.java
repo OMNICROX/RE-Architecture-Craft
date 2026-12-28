@@ -172,6 +172,90 @@ public final class QuadOrder {
       faces.addAll(out);
    }
 
+   /**
+    * EXPERIMENT: joins pairs of triangles on slopes and curves that share an edge (same corners, same texture there) and
+    * lean nearly the same way into one four-cornered face, as long as it stays convex.
+    */
+   static void joinLoose(List<Mesh.Face> faces) {
+      List<Mesh.Face> out = new ArrayList<>(faces.size());
+      boolean[] used = new boolean[faces.size()];
+      for (int i = 0; i < faces.size(); i++) {
+         if (used[i]) {
+            continue;
+         }
+         Mesh.Face f = faces.get(i);
+         if (f.count() == 3 && f.geo != null && !axisAligned(f)) {
+            Mesh.Face best = null;
+            int bestJ = -1;
+            double bestDot = Math.cos(Math.toRadians(20));
+            for (int j = i + 1; j < faces.size(); j++) {
+               Mesh.Face g = faces.get(j);
+               if (used[j] || g.count() != 3 || g.geo == null || g.mat != f.mat || axisAligned(g)) {
+                  continue;
+               }
+               double dot = f.geo.x * g.geo.x + f.geo.y * g.geo.y + f.geo.z * g.geo.z;
+               if (dot <= bestDot) {
+                  continue;
+               }
+               Mesh.Face j2 = loosePair(f, g);
+               if (j2 != null) {
+                  best = j2;
+                  bestJ = j;
+                  bestDot = dot;
+               }
+            }
+            if (best != null) {
+               used[bestJ] = true;
+               f = best;
+            }
+         }
+         out.add(f);
+      }
+      faces.clear();
+      faces.addAll(out);
+   }
+
+   private static Mesh.Face loosePair(Mesh.Face a, Mesh.Face b) {
+      for (int i = 0; i < 3; i++) {
+         for (int j = 0; j < 3; j++) {
+            int p = i, q = (i + 1) % 3, r = (i + 2) % 3, s = (j + 2) % 3;
+            if (!same(a, p, b, (j + 1) % 3) || !same(a, q, b, j)) {
+               continue;
+            }
+            double[] pos = new double[12], uv = new double[8], nrm = new double[12];
+            put(a, p, 0, pos, uv, nrm);
+            put(b, s, 1, pos, uv, nrm);
+            put(a, q, 2, pos, uv, nrm);
+            put(a, r, 3, pos, uv, nrm);
+            if (!convex(pos)) {
+               return null;
+            }
+            Mesh.Face out = new Mesh.Face(a.mat, pos, uv, nrm);
+            out.boundary = a.boundary;
+            double x = a.geo.x + b.geo.x, y = a.geo.y + b.geo.y, z = a.geo.z + b.geo.z, l = Math.sqrt(x * x + y * y + z * z);
+            out.geo = new V3(x / l, y / l, z / l);
+            return out;
+         }
+      }
+      return null;
+   }
+
+   /** whether the four corners make a convex outline (every turn the same way round) */
+   private static boolean convex(double[] pos) {
+      double[] prev = null;
+      for (int i = 0; i < 4; i++) {
+         int a = i, b = (i + 1) % 4, c = (i + 2) % 4;
+         double ux = pos[b * 3] - pos[a * 3], uy = pos[b * 3 + 1] - pos[a * 3 + 1], uz = pos[b * 3 + 2] - pos[a * 3 + 2];
+         double vx = pos[c * 3] - pos[b * 3], vy = pos[c * 3 + 1] - pos[b * 3 + 1], vz = pos[c * 3 + 2] - pos[b * 3 + 2];
+         double[] n = {uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx};
+         if (prev != null && n[0] * prev[0] + n[1] * prev[1] + n[2] * prev[2] <= 0) {
+            return false;
+         }
+         prev = n;
+      }
+      return true;
+   }
+
    private static boolean flat(Mesh.Face f) {
       if (f.geo == null) {
          return false;

@@ -51,14 +51,54 @@ public final class LodMaterials {
          Map<Long, BlockState> m = BY_LEVEL.get(level);
          BlockState was = m == null ? null : m.remove(be.getBlockPos().asLong());
          if (was != null) {
-            synchronized (GONE) {
-               Gone[] g = GONE.computeIfAbsent(level, l -> new Gone[]{new Gone(), new Gone()});
-               if (System.currentTimeMillis() - g[0].since > KEEP_MS) {
-                  g[1] = g[0];
-                  g[0] = new Gone();
-               }
-               g[0].at.put(be.getBlockPos().asLong(), was);
-            }
+            gone(level, be.getBlockPos().asLong(), was);
+         }
+      }
+   }
+
+   private static void gone(Level level, long pos, BlockState was) {
+      synchronized (GONE) {
+         Gone[] g = GONE.computeIfAbsent(level, l -> new Gone[]{new Gone(), new Gone()});
+         if (System.currentTimeMillis() - g[0].since > KEEP_MS) {
+            g[1] = g[0];
+            g[0] = new Gone();
+         }
+         g[0].at.put(pos, was);
+      }
+   }
+
+   private static long pruned;
+
+   /**
+    * The client forgets chunks it moves away from without telling their block entities (a teleport, an ender pearl, a fast
+    * flight), so their shapes would stay here for good. Once every two seconds the shapes of chunks the client no longer
+    * has go to the recently-gone list. Call on the client thread.
+    */
+   public static void pruneClient(Level level) {
+      long now = System.currentTimeMillis();
+      if (level == null || !level.isClientSide() || now - pruned < 2000L) {
+         return;
+      }
+      pruned = now;
+      synchronized (GONE) {
+         // nothing else may remove shapes for a long while: the list must age without them
+         Gone[] g = GONE.get(level);
+         if (g != null && now - g[0].since > KEEP_MS) {
+            g[1] = g[0];
+            g[0] = new Gone();
+         }
+      }
+      Map<Long, BlockState> m = BY_LEVEL.get(level);
+      if (m == null || m.isEmpty()) {
+         return;
+      }
+      java.util.HashMap<Long, Boolean> chunks = new java.util.HashMap<>();
+      for (java.util.Iterator<Map.Entry<Long, BlockState>> it = m.entrySet().iterator(); it.hasNext(); ) {
+         Map.Entry<Long, BlockState> e = it.next();
+         int cx = BlockPos.getX(e.getKey()) >> 4, cz = BlockPos.getZ(e.getKey()) >> 4;
+         if (!chunks.computeIfAbsent(((long) cx << 32 | cz & 0xFFFFFFFFL), k -> level.getChunkSource().getChunk(cx, cz, false) != null)) {
+            it.remove();
+            gone(level, e.getKey(), e.getValue());
          }
       }
    }

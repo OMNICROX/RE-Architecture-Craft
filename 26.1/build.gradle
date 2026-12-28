@@ -8,5 +8,6 @@ subprojects {
         mavenCentral()
         maven { url = 'https://api.modrinth.com/maven'; content { includeGroup 'maven.modrinth' } }
         maven { url = 'https://www.cursemaven.com'; content { includeGroup 'curse.maven' } }
+        maven { url = 'https://www.cursemaven.com'; content { includeGroup 'curse.maven' } }
     }
 }

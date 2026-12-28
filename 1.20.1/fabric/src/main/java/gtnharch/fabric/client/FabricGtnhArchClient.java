@@ -37,6 +37,7 @@ import net.minecraft.world.level.block.state.BlockState;
 public class FabricGtnhArchClient implements ClientModInitializer {
    @Override
    public void onInitializeClient() {
+      gtnharch.ArchConfig.setSource(new gtnharch.ConfigFile(net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir(), true));
       ShapeItemModel.FINISH = FabricShapeItem::new;
       ClientCommandRegistrationCallback.EVENT.register((dispatcher, context) -> dispatcher.register(HelpMenu.command()));
       ShapeModels.PIXEL = (sprite, frame, x, y) -> sprite.contents().originalImage.getPixelRGBA(x, y);

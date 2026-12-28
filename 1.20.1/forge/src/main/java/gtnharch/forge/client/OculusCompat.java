@@ -42,7 +42,7 @@ public final class OculusCompat {
 
     /**
      * A light block the loaded shader pack has no entry for (most modded lights) would not glow: for the glowing
-     * faces, fall back to a vanilla light every pack knows, which glows in the texture's own colour.
+     * faces, the closest listed lamp takes its place.
      */
     private static BlockState known(BlockState material) {
         try {
@@ -54,10 +54,8 @@ public final class OculusCompat {
             }
             if (getIds == null) return material;
             Object ids = getIds.invoke(settings);
-            if (ids instanceof java.util.Map<?, ?> map && !map.isEmpty() && !map.containsKey(material)) {
-                BlockState lantern = net.minecraft.core.registries.BuiltInRegistries.BLOCK
-                        .get(new net.minecraft.resources.ResourceLocation("minecraft", "sea_lantern")).defaultBlockState();
-                if (map.containsKey(lantern)) return lantern;
+            if (ids instanceof java.util.Map<?, ?> map && !map.isEmpty()) {
+                return gtnharch.client.UnlistedLights.known(map, material);
             }
         } catch (Throwable t) {
             getIds = null;

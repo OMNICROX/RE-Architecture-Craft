@@ -33,7 +33,7 @@ import net.minecraft.world.level.block.state.BlockState;
  */
 public final class ShapeModels {
    /** up to 20 KB each, and needed only while chunks are built: forty thousand of them, as it was once, filled a gigabyte */
-   private static final Map<RenderKey, Map<RenderType, List<BakedQuad>>> QUADS = new ConcurrentHashMap<>();
+   private static final gtnharch.geom.Recent<RenderKey, Map<RenderType, List<BakedQuad>>> QUADS = new gtnharch.geom.Recent<>(8000);
    private static final Map<BlockState, MatInfo> MATS = new ConcurrentHashMap<>();
    /**
     * The chunk render type a full block of this material is drawn with. Forge asks the block's model (render types in
@@ -282,9 +282,9 @@ public final class ShapeModels {
    }
 
    /** a neighbour's polygons on one side depend only on its geometry and materials, so they are worked out once */
-   private static final Map<CoverKey, List<Object[]>> COVERS = new ConcurrentHashMap<>();
+   private static final gtnharch.geom.Recent<CoverKey, List<Object[]>> COVERS = new gtnharch.geom.Recent<>(10000);
    /** which faces of a shape a neighbour shape hides on one side: worked out once per pair of shapes and side */
-   private static final Map<SideKey, BitSet> SIDES = new ConcurrentHashMap<>();
+   private static final gtnharch.geom.Recent<SideKey, BitSet> SIDES = new gtnharch.geom.Recent<>(30000);
 
    record CoverKey(Geometry.Key geom, int side, BlockState base, BlockState sec, gtnharch.Panels panels) {
    }
@@ -320,12 +320,6 @@ public final class ShapeModels {
    }
 
    private static BitSet sideCovered(Geometry.Key self, Mesh mesh, int side, CoverKey cover, ShapeData d) {
-      if (SIDES.size() > 60000) {
-         SIDES.clear();
-      }
-      if (COVERS.size() > 20000) {
-         COVERS.clear();
-      }
       return SIDES.computeIfAbsent(new SideKey(self, side, cover, d.base(), d.sec(), d.panels()), k -> {
          List<Object[]> polys = COVERS.computeIfAbsent(cover, ShapeModels::coverPolys);
          BlockState[] mats = materials(d.base(), d.sec(), d.panels());
@@ -430,23 +424,27 @@ public final class ShapeModels {
 
    /** every quad of the key by render type */
    public static Map<RenderType, List<BakedQuad>> quads(RenderKey var0) {
-      if (QUADS.size() > 8000) {
-         QUADS.clear();
-      }
-
       return QUADS.computeIfAbsent(var0, ShapeModels::bake);
    }
 
    public static List<BakedQuad> quadsFor(RenderKey var0, RenderType var1) {
-      if (QUADS.size() > 8000) {
-         QUADS.clear();
-      }
-
       List var2 = QUADS.computeIfAbsent(var0, ShapeModels::bake).get(var1);
       return var2 == null ? List.of() : var2;
    }
 
+   /** EXPERIMENT (dev only): the shape being baked is built the new way, see {@link Geometry#experiment} */
+   private static final ThreadLocal<Boolean> EXPERIMENT = ThreadLocal.withInitial(() -> false);
+
    private static Map<RenderType, List<BakedQuad>> bake(RenderKey var0) {
+      EXPERIMENT.set(Geometry.experiment(var0.geom()));
+      try {
+         return bakeNow(var0);
+      } finally {
+         EXPERIMENT.set(false);
+      }
+   }
+
+   private static Map<RenderType, List<BakedQuad>> bakeNow(RenderKey var0) {
       Mesh var1 = Geometry.mesh(var0.geom());
       BlockState[] var2 = materials(var0.base(), var0.sec(), var0.panels());
       MatInfo[] var3 = new MatInfo[8];
@@ -486,7 +484,7 @@ public final class ShapeModels {
             }
 
             int var11 = var16.count();
-            boolean smooth = var1.smooth().get(var15);
+            boolean smooth = var1.smooth().get(var15) || EXPERIMENT.get() && !gtnharch.geom.QuadOrder.axisAligned(var16);
             List<BakedQuad> var12 = var4.computeIfAbsent(var17.type(), var0x -> new ArrayList<BakedQuad>());
             if (var11 != 3 && var11 != 4) {
                for (int var13 = 1; var13 + 1 < var11; var13++) {
@@ -575,7 +573,7 @@ public final class ShapeModels {
 
       V3 var18 = var0.geo != null ? var0.geo : var0.normal;
       Direction var19 = Direction.from3DDataValue(var18.facing());
-      boolean var20 = smooth && sink == 0.0 && !var2.emissive() && gtnharch.geom.QuadOrder.axisAligned(var0);
+      boolean var20 = smooth && sink == 0.0 && !var2.emissive() && (gtnharch.geom.QuadOrder.axisAligned(var0) || EXPERIMENT.get());
       if (!var20) {
          var4[7] |= NOT_SMOOTH;
       }

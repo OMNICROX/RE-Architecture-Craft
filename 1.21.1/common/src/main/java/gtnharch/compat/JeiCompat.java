@@ -1,16 +1,12 @@
 package gtnharch.compat;
 
-import gtnharch.Detail;
 import gtnharch.GtnhArch;
 import gtnharch.ShapeItems;
-import gtnharch.geom.ShapeTable;
-import java.util.ArrayList;
-import java.util.BitSet;
-import java.util.List;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.ingredients.subtypes.ISubtypeInterpreter;
 import mezz.jei.api.ingredients.subtypes.UidContext;
+import mezz.jei.api.registration.IAdvancedRegistration;
 import mezz.jei.api.registration.IRecipeCatalystRegistration;
 import mezz.jei.api.registration.IRecipeCategoryRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
@@ -18,7 +14,6 @@ import mezz.jei.api.registration.ISubtypeRegistration;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockState;
 
 /** What JEI has to know about shapes. Only JEI loads this class. */
 @JeiPlugin
@@ -60,26 +55,15 @@ public class JeiCompat implements IModPlugin {
       r.addRecipeCatalyst(new ItemStack(GtnhArch.SAWBENCH_ITEM.get()), JeiSawbench.TYPE);
    }
 
-   /** what the sawbench makes of oak planks, page by page */
+   /** what the sawbench makes of oak planks, page by page; other blocks are worked out when looked up */
    @Override
    public void registerRecipes(IRecipeRegistration r) {
-      BlockState planks = Blocks.OAK_PLANKS.defaultBlockState();
-      List<JeiSawbench.Sawing> all = new ArrayList<>();
-      BitSet seen = new BitSet();
-      for (int[] page : ShapeTable.PAGES) {
-         for (int shape : page) {
-            if (seen.get(shape)) {
-               continue;
-            }
-            seen.set(shape);
-            int made = ShapeTable.MADE[shape];
-            all.add(new JeiSawbench.Sawing(new ItemStack(Blocks.OAK_PLANKS, ShapeTable.USED[shape]),
-               shape == 60 ? ShapeItems.cladding(planks, made) : ShapeItems.shape(shape, planks, made, false)));
-         }
-      }
-      for (int piece : Detail.ENTRIES) {
-         all.add(new JeiSawbench.Sawing(new ItemStack(Blocks.OAK_PLANKS), Detail.stack(piece, planks, Detail.made(piece))));
-      }
-      r.addRecipes(JeiSawbench.TYPE, all);
+      r.addRecipes(JeiSawbench.TYPE, SawbenchPages.of(Blocks.OAK_PLANKS));
+   }
+
+   /** uses of any block the bench takes, recipes of a shape in any material: like AE2's facades */
+   @Override
+   public void registerAdvanced(IAdvancedRegistration r) {
+      r.addRecipeManagerPlugin(new JeiSawbenchLookup());
    }
 }

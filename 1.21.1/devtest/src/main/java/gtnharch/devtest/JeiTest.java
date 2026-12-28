@@ -32,6 +32,10 @@ public class JeiTest implements IModPlugin {
       return ResourceLocation.fromNamespaceAndPath("gtnh_arch_devtest", "jei");
    }
 
+   static IJeiRuntime runtime() {
+      return jei;
+   }
+
    @Override
    public void onRuntimeAvailable(IJeiRuntime runtime) {
       jei = runtime;

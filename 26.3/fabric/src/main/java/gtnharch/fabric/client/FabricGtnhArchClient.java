@@ -24,6 +24,7 @@ import net.minecraft.world.level.block.state.BlockState;
 public class FabricGtnhArchClient implements ClientModInitializer {
    @Override
    public void onInitializeClient() {
+      gtnharch.ArchConfig.setSource(new gtnharch.ConfigFile(net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir(), false));
       ClientCommandRegistrationCallback.EVENT.register((dispatcher, context) -> dispatcher.register(HelpMenu.command()));
       MenuScreens.register(GtnhArch.SAWBENCH_MENU.get(), SawbenchScreen::new);
       BlockColorRegistry.register(ShapeModels.tintSources(), GtnhArch.SHAPE.get());

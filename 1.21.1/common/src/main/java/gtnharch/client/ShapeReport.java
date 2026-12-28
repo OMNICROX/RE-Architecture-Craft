@@ -200,6 +200,7 @@ public final class ShapeReport {
       line(s, "Graphics mode", () -> mc.options.graphicsMode().get().name().toLowerCase(java.util.Locale.ROOT));
       line(s, "Smooth lighting", () -> mc.options.ambientOcclusion().get() ? "on" : "off");
       line(s, "Shader pack", ShapeReport::shaderPack);
+      line(s, "Shader options", () -> "coloured light " + (gtnharch.ArchConfig.SHADER_LIGHT.get() ? "on" : "off") + ", unlisted lamps " + gtnharch.ArchConfig.MATCH_LIGHTS.get());
       line(s, "Mods", () -> Platform.get().modCount() + " installed; " + knownMods());
       s.append("\nLooking at: ").append(lookedAt).append('\n');
       s.append("\nShapes nearby: ").append(check.shapes() < 0 ? "?" : check.shapes()).append(check.all() ? "" : " (not all checked)");

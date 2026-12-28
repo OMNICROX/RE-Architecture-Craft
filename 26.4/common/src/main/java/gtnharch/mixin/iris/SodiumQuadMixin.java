@@ -15,10 +15,12 @@ public abstract class SodiumQuadMixin {
    @Inject(method = "processQuad", at = @At("HEAD"), remap = false, require = 0)
    private void gtnh_arch$hold(@Coerce Object quad, CallbackInfo ci) {
       CurveNormals.hold(this, quad);
+      gtnharch.client.IrisIds.before(this, quad);
    }
 
    @Inject(method = "processQuad", at = @At("RETURN"), remap = false, require = 0)
    private void gtnh_arch$drop(@Coerce Object quad, CallbackInfo ci) {
       CurveNormals.drop();
+      gtnharch.client.IrisIds.after(this);
    }
 }

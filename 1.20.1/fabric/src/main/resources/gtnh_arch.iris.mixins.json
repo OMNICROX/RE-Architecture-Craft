@@ -4,7 +4,9 @@
   "package": "gtnharch.fabric.mixin.iris",
   "compatibilityLevel": "JAVA_17",
   "client": [
-    "IrisTerrainMixin"
+    "IrisBlockIdsMixin",
+    "IrisTerrainMixin",
+    "IndiumIdMixin"
   ],
   "injectors": {
     "defaultRequire": 0

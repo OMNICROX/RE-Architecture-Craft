@@ -4,6 +4,7 @@
   "package": "gtnharch.mixin.iris",
   "compatibilityLevel": "JAVA_21",
   "client": [
+    "IrisBlockIdsMixin",
     "IrisTerrainMixin",
     "SodiumQuadMixin"
   ],

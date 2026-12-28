@@ -60,11 +60,23 @@ dependencies {
     if (project.hasProperty('shaders') || project.hasProperty('embeddium')) {
         modRuntimeOnly "maven.modrinth:embeddium:${rootProject.embeddium_version}"
     }
+    // -Pextra=<maven coordinate>[,more]: test the dev client with other mods
+    if (project.hasProperty('extra')) {
+        project.extra.split(',').each { e -> modRuntimeOnly(e) }
+    }
     if (project.hasProperty('shaders')) {
         modRuntimeOnly "maven.modrinth:oculus:${rootProject.oculus_version}"
     }
     // JEI API (compat in gtnharch.compat.JeiCompat, only used when JEI is installed)
     modCompileOnly "maven.modrinth:jei:${rootProject.jei_forge_version}"
+    modCompileOnly "maven.modrinth:emi:${rootProject.emi_forge_version}"
+    // -Pemi: test the dev client with EMI; -Pnei: with NEI Rewrite (runs JEI plugins with its own JEI host)
+    if (project.hasProperty('emi')) {
+        modRuntimeOnly "maven.modrinth:emi:${rootProject.emi_forge_version}"
+    }
+    if (project.hasProperty('nei')) {
+        modRuntimeOnly "curse.maven:nei-1763011:${rootProject.nei_forge_file}"
+    }
     // -Pjei: test the dev client with JEI
     if (project.hasProperty('jei')) {
         modRuntimeOnly "maven.modrinth:jei:${project.jei ?: rootProject.jei_forge_run}"

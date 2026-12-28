@@ -39,6 +39,7 @@ public final class PlacementPreview {
 
    /** submits the ghost; pose is the level's camera-relative pose */
    public static void render(PoseStack pose, net.minecraft.client.renderer.SubmitNodeCollector collector) {
+      gtnharch.LodMaterials.pruneClient(Minecraft.getInstance().level);
       net.minecraft.client.Camera camera = Minecraft.getInstance().gameRenderer.mainCamera();
       {
          Minecraft var1 = Minecraft.getInstance();

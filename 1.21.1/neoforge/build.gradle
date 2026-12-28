@@ -63,6 +63,15 @@ dependencies {
     }
     // JEI API (compat in gtnharch.compat.JeiCompat, only used when JEI is installed)
     compileOnly "maven.modrinth:jei:${rootProject.jei_neoforge_version}"
+    compileOnly "maven.modrinth:emi:${rootProject.emi_neoforge_version}"
+    // -Pemi: test the dev client with EMI
+    if (project.hasProperty('emi')) {
+        runtimeOnly "maven.modrinth:emi:${rootProject.emi_neoforge_version}"
+    }
+    // -Pnei: test the dev client with NEI Rewrite
+    if (project.hasProperty('nei')) {
+        runtimeOnly("curse.maven:nei-1763011:${rootProject.nei_neoforge_file}") { transitive = false }
+    }
     // -Pjei: test the dev client with JEI
     if (project.hasProperty('jei')) {
         runtimeOnly "maven.modrinth:jei:${project.jei ?: rootProject.jei_neoforge_run}"
@@ -95,6 +104,10 @@ dependencies {
     // -Pdh: test the dev client with Distant Horizons
     if (project.hasProperty('dh')) {
         runtimeOnly "maven.modrinth:distanthorizons:${rootProject.dh_version}"
+    }
+    // -Pextra=<maven coordinate>: test the dev client with another mod (e.g. curse.maven:betterblockz-1361873:7762338)
+    if (project.hasProperty('extra')) {
+        project.extra.split(',').each { e -> runtimeOnly(e) { transitive = false } }
     }
     // -Psodium: test the dev client with Sodium; -Pshaders: with Iris too (put a shader pack in run/shaderpacks)
     if (project.hasProperty('shaders')) {

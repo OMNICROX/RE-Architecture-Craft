@@ -17,7 +17,7 @@ public final class Turns {
    private static final int[][][] PLANES = {MIRROR, {{1, 0, 0}, {0, 1, 0}, {0, 0, -1}}, {{1, 0, 0}, {0, -1, 0}, {0, 0, 1}},
       {{0, 0, 1}, {0, 1, 0}, {1, 0, 0}}, {{0, 0, -1}, {0, 1, 0}, {-1, 0, 0}}};
    /** the plane each shape, not turned, can be mirrored at to get itself or its counterpart */
-   private static final String PLANE_OF = "04400000440022200144011104004-000330444-000000----0000000---000000000-0000404020042000004-004400000000000000000000041";
+   private static final String PLANE_OF = "04400000440022200144011104004-000330444-000000----0000000---000000000-0000404020044000004-004400000000000000000000041";
    private static BitSet[] slopes;
 
    private Turns() {

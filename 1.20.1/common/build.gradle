@@ -15,6 +15,7 @@ dependencies {
     // Jade and JEI (compat in gtnharch.compat.JadeCompat and JeiCompat, only used when they are installed)
     modCompileOnly "maven.modrinth:jade:${rootProject.jade_forge_version}"
     modCompileOnly "maven.modrinth:jei:${rootProject.jei_forge_version}"
+    modCompileOnly "maven.modrinth:emi:${rootProject.emi_forge_version}"
     compileOnly 'org.spongepowered:mixin:0.8.5'
     // Litematica / Forgematica and Carry On (gtnharch.compat, gtnharch.mixin: only used when they are installed)
     modCompileOnly("maven.modrinth:forgematica:${rootProject.forgematica_version}") { transitive = false }

@@ -13,7 +13,8 @@
     "main": ["gtnharch.fabric.FabricGtnhArch"],
     "client": ["gtnharch.fabric.client.FabricGtnhArchClient"],
     "jade": ["gtnharch.compat.JadeCompat"],
-    "jei_mod_plugin": ["gtnharch.compat.JeiCompat"]
+    "jei_mod_plugin": ["gtnharch.compat.JeiCompat"],
+    "emi": ["gtnharch.compat.EmiCompat"]
   },
   "mixins": ["gtnh_arch.mixins.json", "gtnh_arch.glow.mixins.json", "gtnh_arch.iris.mixins.json", "gtnh_arch.botania.mixins.json", "gtnh_arch.ultimine.mixins.json", "gtnh_arch.buildingwands.mixins.json", "gtnh_arch.litematica.mixins.json"],
   "accessWidener": "gtnh_arch.accesswidener",

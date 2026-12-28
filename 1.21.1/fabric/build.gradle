@@ -60,6 +60,15 @@ dependencies {
     }
     // JEI API (compat in gtnharch.compat.JeiCompat, only used when JEI is installed)
     modCompileOnly "maven.modrinth:jei:${rootProject.jei_fabric_version}"
+    modCompileOnly "maven.modrinth:emi:${rootProject.emi_fabric_version}"
+    // -Pemi: test the dev client with EMI
+    if (project.hasProperty('emi')) {
+        modLocalRuntime "maven.modrinth:emi:${rootProject.emi_fabric_version}"
+    }
+    // -Pneifabric: test the dev client with NEI Rewrite
+    if (project.hasProperty('neifabric')) {
+        modLocalRuntime("curse.maven:nei-1763011:${rootProject.nei_fabric_file}") { transitive = false }
+    }
     // -Pjei: test the dev client with JEI
     if (project.hasProperty('jei')) {
         modLocalRuntime "maven.modrinth:jei:${project.jei ?: rootProject.jei_fabric_run}"

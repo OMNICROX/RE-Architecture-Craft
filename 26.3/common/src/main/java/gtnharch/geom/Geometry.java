@@ -5,8 +5,8 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 public final class Geometry {
-   private static final Map<Geometry.Key, Mesh> MESHES = new ConcurrentHashMap<>();
-   private static final Map<Geometry.Key, double[][]> BOXES = new ConcurrentHashMap<>();
+   private static final Recent<Geometry.Key, Mesh> MESHES = new Recent<>(8000);
+   private static final Recent<Geometry.Key, double[][]> BOXES = new Recent<>(10000);
 
    /** shapes whose mesh could not be made, and why */
    private static final Map<Geometry.Key, RuntimeException> FAILED = new ConcurrentHashMap<>();
@@ -49,11 +49,6 @@ public final class Geometry {
    }
 
    public static Mesh mesh(Geometry.Key var0) {
-      if (MESHES.size() > 8000) {
-         MESHES.clear();
-         FAILED.clear();
-      }
-
       return MESHES.computeIfAbsent(var0, Geometry::build);
    }
 
@@ -99,6 +94,9 @@ public final class Geometry {
          }
       } catch (RuntimeException var4) {
          var1.faces.clear();
+         if (FAILED.size() > 1000) {
+            FAILED.clear();
+         }
          FAILED.put(var0, var4);
       }
 
@@ -110,10 +108,6 @@ public final class Geometry {
    }
 
    public static double[][] boxes(int var0, int var1, int var2, int var3, String var4) {
-      if (BOXES.size() > 20000) {
-         BOXES.clear();
-      }
-
       return BOXES.computeIfAbsent(new Geometry.Key(var0, var1, var2, var3, 0, var4 == null ? "" : var4), var4x -> {
          if (var0 >= 200 && var0 <= 202) {
             return CarpGen.collision(var0, var4x.extra()).toArray(new double[0][]);
@@ -188,7 +182,7 @@ public final class Geometry {
       });
    }
 
-   private static final Map<Geometry.Key, java.util.Optional<Voxels.Result>> CELLS = new ConcurrentHashMap<>();
+   private static final Recent<Geometry.Key, java.util.Optional<Voxels.Result>> CELLS = new Recent<>(10000);
 
    /** the 1/16 cells a shape fills, a sawbench shape's read from its drawn mesh; null when there is no usable mesh (use the coarse boxes) */
    public static Voxels.Result cells(int shape, int side, int turn, int offX, String extra) {
@@ -197,9 +191,6 @@ public final class Geometry {
       }
       if (shape < 0 || shape >= 200) {
          return null;
-      }
-      if (CELLS.size() > 20000) {
-         CELLS.clear();
       }
       return CELLS.computeIfAbsent(new Geometry.Key(shape, side, turn, offX, 0, extra == null ? "" : extra), k -> {
          try {

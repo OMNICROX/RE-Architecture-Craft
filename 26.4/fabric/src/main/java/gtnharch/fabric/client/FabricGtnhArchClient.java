@@ -23,6 +23,7 @@ import net.minecraft.world.level.block.state.BlockState;
 public class FabricGtnhArchClient implements ClientModInitializer {
    @Override
    public void onInitializeClient() {
+      gtnharch.ArchConfig.setSource(new gtnharch.ConfigFile(net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir(), false));
       ClientCommandRegistrationCallback.EVENT.register((dispatcher, context) -> dispatcher.register(HelpMenu.command()));
       // 26.4: menu screens and item model types are client registries
       net.minecraft.core.Registry.register(net.minecraft.client.core.registries.BuiltInClientRegistries.MENU_SCREEN,

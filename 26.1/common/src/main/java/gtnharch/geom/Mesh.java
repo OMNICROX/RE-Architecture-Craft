@@ -152,6 +152,27 @@ public final class Mesh {
       this.sinkSides();
       for (Mesh.Face f : this.faces) {
          straightenEdges(f);
+         fixNormals(f);
+      }
+   }
+
+   /**
+    * A few models carry corners whose normal points well away from their own face (the cornices: three corners sideways,
+    * 90 degrees off). Shading follows the normal, so those parts came out in the shade of another side. Such a corner
+    * takes the face's own direction; corners of rounded surfaces, which lean only a little, keep theirs.
+    */
+   static void fixNormals(Mesh.Face f) {
+      if (f.geo == null) {
+         return;
+      }
+      for (int i = 0; i < f.count(); i++) {
+         double x = f.nrm[i * 3], y = f.nrm[i * 3 + 1], z = f.nrm[i * 3 + 2];
+         double len = Math.sqrt(x * x + y * y + z * z);
+         if (len < 1.0E-9 || (x * f.geo.x + y * f.geo.y + z * f.geo.z) / len < 0.5) {
+            f.nrm[i * 3] = f.geo.x;
+            f.nrm[i * 3 + 1] = f.geo.y;
+            f.nrm[i * 3 + 2] = f.geo.z;
+         }
       }
    }
 

@@ -56,6 +56,10 @@ public final class DevTest {
          JeiTest.tick();
          return;
       }
+      if ("viewer".equals(System.getenv("GTNH_ARCH_DEVTEST"))) {
+         ViewerTest.tick();
+         return;
+      }
       if ("jade".equals(System.getenv("GTNH_ARCH_DEVTEST"))) {
          JadeTest.tick();
          return;
@@ -74,6 +78,14 @@ public final class DevTest {
       }
       if ("report".equals(System.getenv("GTNH_ARCH_DEVTEST"))) {
          ReportTest.tick();
+         return;
+      }
+      if ("lamps".equals(System.getenv("GTNH_ARCH_DEVTEST"))) {
+         LampTest.tick();
+         return;
+      }
+      if ("detailscene".equals(System.getenv("GTNH_ARCH_DEVTEST"))) {
+         DetailSceneTest.tick();
          return;
       }
       if ("glow".equals(System.getenv("GTNH_ARCH_DEVTEST"))) {

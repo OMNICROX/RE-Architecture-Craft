@@ -34,6 +34,7 @@ public final class PlacementPreview {
 
    /** call after the translucent blocks of the level are drawn */
    public static void render(PoseStack pose, net.minecraft.client.Camera camera) {
+      gtnharch.LodMaterials.pruneClient(Minecraft.getInstance().level);
       {
          Minecraft var1 = Minecraft.getInstance();
          if (var1.player != null && var1.level != null && var1.hitResult instanceof BlockHitResult var2 && var2.getType() == Type.BLOCK) {

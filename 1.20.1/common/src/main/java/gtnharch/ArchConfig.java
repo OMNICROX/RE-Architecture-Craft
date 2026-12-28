@@ -31,7 +31,15 @@ public final class ArchConfig {
       source = s;
    }
 
+   /** the file may have changed: read it again where the loader does not do that itself */
+   public static void refresh() {
+      source.refresh();
+   }
+
    public interface Source {
+      default void refresh() {
+      }
+
       default boolean emissionMaps() {
          return DEFAULT_EMISSION_MAPS;
       }

@@ -26,6 +26,7 @@ import net.neoforged.neoforge.client.model.quad.BakedNormals;
 @EventBusSubscriber(modid = GtnhArch.MODID, value = Dist.CLIENT)
 public final class ClientSetup {
    static {
+      gtnharch.ArchConfig.setSource(new gtnharch.ConfigFile(net.neoforged.fml.loading.FMLPaths.CONFIGDIR.get(), false));
       // NeoForge quads carry their own ambient-occlusion flag and vertex normals
       ShapeModels.QUAD = (pos, uv, side, info, normals, colors, ao) -> new BakedQuad(
          pos[0], pos[1], pos[2], pos[3], uv[0], uv[1], uv[2], uv[3], side,

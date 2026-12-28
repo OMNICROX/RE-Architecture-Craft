@@ -2,7 +2,7 @@
 
 [![Discord](https://img.shields.io/badge/Discord-Nation%20of%20Awesome-5865F2?logo=discord&logoColor=white)](https://discord.gg/a8VRt3jmuT)
 
-ArchitectureCraft, rebuilt for modern Minecraft. The full shape set from GT: New Horizons (roof tiles, slopes, curves, windows, pillars and more), rendered just like it looks in 1.7.10, on Forge, NeoForge and Fabric, from Minecraft 1.20.1 up to 26.4.
+ArchitectureCraft, rebuilt for modern Minecraft. The full shape set from GT: New Horizons (roof tiles, slopes, curves, windows, pillars and more), rendered just like it looks in 1.7.10, on Forge, NeoForge and Fabric, from Minecraft 1.20.1 up to 26.4.1.
 
 Formerly **GTNH ArchitectureCraft Shapes**: same mod id (`gtnh_arch`), so worlds and builds carry over.
 
@@ -13,6 +13,7 @@ Formerly **GTNH ArchitectureCraft Shapes**: same mod id (`gtnh_arch`), so worlds
 - **Face Panels:** thin covers that give one side of a shape a different material. Up to six per shape, one for each side, so you can re-skin a whole block. Panels made from light blocks glow
 - **Outlines and collision that match the shape:** every shape is selected and collided with as you see it, in 1/16-block steps, and slopes are smooth to walk up
 - **Connected glass and borderless glass** in all 16 colours
+- **Recipe viewers:** look up any block in JEI, EMI or NEI Rewrite to see every shape the Sawbench cuts from it, or look up a shape to see how it is made (from 1.8.1)
 - **Help menu:** `/rearch` counts the shapes around you, checks them, draws them again and copies a report for bug reports
 - **Fast:** shapes are baked into chunks, and the work per shape is cached, so big builds stay smooth
 - **Far-distance renderers:** in Distant Horizons (and Voxy on Fabric 26.1 to 26.3) a shape far away shows as a block of its material instead of grey stone
@@ -28,20 +29,20 @@ Formerly **GTNH ArchitectureCraft Shapes**: same mod id (`gtnh_arch`), so worlds
 | 26.1.2 | | ✓ | ✓ | 25 |
 | 26.2 | | ✓ | ✓ | 25 |
 | 26.3 | | ✓ | ✓ | 25 |
-| 26.4 | | ✓ | ✓ | 25 |
+| 26.4 and 26.4.1 | | ✓ | ✓ | 25 |
 
 Install on both client and server. Fabric needs Fabric API.
 
 **Sodium:** works on every version. On 1.20.1 Fabric, also install Indium; on 1.21.1 and newer nothing extra is needed. On 1.20.1 Forge, Embeddium works the same way.
 
 ## Shader packs
-Works with and without shaders everywhere, and round shapes are smooth with them on every version (Iris 1.7.0 or newer on 1.20.1 and 1.8.0 or newer after that, Oculus 1.7.0 or newer). On **1.20.1 Forge / NeoForge with Embeddium + Oculus** there is extra shader support:
-- Light pieces of a shape glow, the rest of the shape does not, and the Glow Brush turns a shape's light on and off
-- Light blocks from other mods get emission maps generated for them, so shader packs that read LabPBR light them in their own colour, as full blocks and as shapes
-- Lamps a shader pack does not know are matched to the closest-coloured lamp it does know, so they cast coloured light too
-- See-through placement preview
+Works with and without shaders everywhere, and round shapes are smooth with them on every version (Iris 1.7.0 or newer on 1.20.1 and 1.8.0 or newer after that, Oculus 1.7.0 or newer). With a shader pack that colours light, on every version and loader:
+- A lamp cut into a shape or put into a detail block casts the colour of its lamp, like the full lamp next to it (from 1.8.1)
+- Lamps a shader pack does not know are matched to the closest-coloured lamp it does know, so they cast coloured light too (from 1.8.1; 1.20.1 Forge had this for full blocks before)
 
-Tested with Complementary Unbound + Euphoria Patches, Solas, AstraLex and Sildur's Vibrant. Everything shader-related can be tuned or switched off in `config/gtnh_arch-client.toml`. The shader extras are not in the other versions yet.
+Only on **1.20.1 Forge / NeoForge with Embeddium + Oculus**: light blocks from other mods get emission maps generated for them, so shader packs that read LabPBR light them in their own colour, as full blocks and as shapes. The placement preview is see-through there too.
+
+Tested with Complementary Unbound + Euphoria Patches, Solas, AstraLex and Sildur's Vibrant. Everything shader-related can be tuned or switched off in `config/gtnh_arch-client.toml`.
 
 ## Credits
 I ported this, but the ideas and the shapes come from people who did an amazing job long before me. Huge thanks to all of them.

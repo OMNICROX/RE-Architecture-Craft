@@ -40,6 +40,14 @@ public final class DevTest {
          StressTest.tick();
          return;
       }
+      if ("cache".equals(System.getenv("GTNH_ARCH_DEVTEST"))) {
+         CacheTest.tick();
+         return;
+      }
+      if ("lamps".equals(System.getenv("GTNH_ARCH_DEVTEST"))) {
+         LampTest.tick();
+         return;
+      }
       if ("cornice".equals(System.getenv("GTNH_ARCH_DEVTEST"))) {
          CorniceTest.tick();
          return;
@@ -54,6 +62,10 @@ public final class DevTest {
       }
       if ("carryon".equals(System.getenv("GTNH_ARCH_DEVTEST"))) {
          CarryOnTest.tick();
+         return;
+      }
+      if ("viewer".equals(System.getenv("GTNH_ARCH_DEVTEST"))) {
+         ViewerTest.tick();
          return;
       }
       if ("jei".equals(System.getenv("GTNH_ARCH_DEVTEST"))) {
@@ -78,6 +90,10 @@ public final class DevTest {
       }
       if ("report".equals(System.getenv("GTNH_ARCH_DEVTEST"))) {
          ReportTest.tick();
+         return;
+      }
+      if ("material".equals(System.getenv("GTNH_ARCH_DEVTEST"))) {
+         MaterialTest.tick();
          return;
       }
       if ("glow".equals(System.getenv("GTNH_ARCH_DEVTEST"))) {
