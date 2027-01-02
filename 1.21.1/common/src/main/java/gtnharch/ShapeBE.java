@@ -16,6 +16,20 @@ public class ShapeBE extends BlockEntity {
     * @param turn the {@link ShapeBlock#turnOf turn} its block state had then
     */
    private record Held(ShapeData data, int turn) {
+      /** most shapes of a big build look like many others: those share one of these (one per hash, so it can't grow) */
+      private static final Held[] SHARED = new Held[1 << 14];
+
+      static Held of(ShapeData data, int turn) {
+         Held held = new Held(data, turn);
+         int hash = held.hashCode();
+         int at = (hash ^ hash >>> 15) & SHARED.length - 1;
+         Held was = SHARED[at];
+         if (held.equals(was)) {
+            return was;
+         }
+         SHARED[at] = held;
+         return held;
+      }
    }
 
    private static final String TURN = "Turned";
@@ -24,6 +38,8 @@ public class ShapeBE extends BlockEntity {
    private volatile boolean told;
    private static final Held NEW = new Held(new ShapeData(0, 0, 0, 0, 0, Blocks.STONE.defaultBlockState(), null, ""), 0);
    private volatile Held held = NEW;
+   private static final java.util.concurrent.atomic.AtomicReferenceFieldUpdater<ShapeBE, Held> HELD =
+      java.util.concurrent.atomic.AtomicReferenceFieldUpdater.newUpdater(ShapeBE.class, Held.class, "held");
 
    private record Taken(Held held, int level, long time) {
    }
@@ -91,8 +107,10 @@ public class ShapeBE extends BlockEntity {
       Held now = this.held;
       int turn = ShapeBlock.turnOf(this.getBlockState());
       if (turn != now.turn) {
-         now = new Held(now.data.turned(now.turn, turn), turn);
-         this.held = now;
+         Held turned = Held.of(now.data.turned(now.turn, turn), turn);
+         // chunks are drawn on other threads: what was loaded or set meanwhile stays
+         HELD.compareAndSet(this, now, turned);
+         now = turned;
       }
       return now.data;
    }
@@ -114,7 +132,7 @@ public class ShapeBE extends BlockEntity {
    public void setData(ShapeData var1) {
       this.told = true;
       ShapeData was = this.data();
-      this.held = new Held(var1, ShapeBlock.turnOf(this.getBlockState()));
+      this.held = Held.of(var1, ShapeBlock.turnOf(this.getBlockState()));
       LodMaterials.update(this);
       this.setChanged();
       if (this.level != null) {
@@ -136,7 +154,7 @@ public class ShapeBE extends BlockEntity {
    protected void loadAdditional(CompoundTag var1, net.minecraft.core.HolderLookup.Provider registries) {
       super.loadAdditional(var1, registries);
       this.told |= var1.contains("Shape");
-      this.held = new Held(readData(var1, this.getBlockState()), ShapeBlock.turnOf(this.getBlockState()));
+      this.held = Held.of(readData(var1, this.getBlockState()), ShapeBlock.turnOf(this.getBlockState()));
       this.untold |= this.level != null;
       if (this.level != null && this.level.isClientSide) {
          gtnharch.platform.Platform.get().shapeDataChanged(this);

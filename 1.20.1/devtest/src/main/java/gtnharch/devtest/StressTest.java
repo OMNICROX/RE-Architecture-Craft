@@ -95,6 +95,8 @@ public final class StressTest {
             many();
          } else if ("stress4".equals(System.getenv("GTNH_ARCH_DEVTEST"))) {
             heavy();
+         } else if ("stress5".equals(System.getenv("GTNH_ARCH_DEVTEST"))) {
+            fifth();
          } else {
             all();
          }
@@ -2191,5 +2193,383 @@ public final class StressTest {
       cmd("fill " + from.getX() + " " + from.getY() + " " + from.getZ() + " " + (from.getX() + 15) + " " + (from.getY() + 2) + " " + (from.getZ() + 5) + " air");
       check(level.getBlockEntity(from) == null && level.getBlockEntity(from.offset(10, 0, 0)) == null, "block entity left after /fill air");
       clear(from, from.offset(15, 3, 5));
+   }
+
+   // ---- stress5: what the others never did: threads, other dimensions, the edges of the world, half saved data, light, leaks
+
+   private static final Map<String, Map<BlockPos, ShapeData>> ELSEWHERE = new LinkedHashMap<>();
+   private static final List<java.lang.ref.WeakReference<Level>> LEFT = new ArrayList<>();
+   private static final Map<ItemEntity, BlockPos> DROPPED = new LinkedHashMap<>();
+
+   private static void fifth() {
+      step("start", false, 60, StressTest::start);
+      step("half saved data", false, 1, StressTest::halfSaved);
+      step("broken settings files", false, 1, StressTest::settings);
+      step("lamp lists", true, 1, StressTest::lampLists);
+      BlockPos from = new BlockPos(X - 8, Y, Z);
+      step("a dense block of shapes", false, 80, () -> {
+         PLACED.clear();
+         for (int i = 0; i < 16 * 16 * 10; i++) {
+            fill(RND, from.offset(i % 16, i / 256, i / 16 % 16));
+         }
+      });
+      step("all on the client", true, 1, StressTest::compareMany);
+      step("eight threads draw at once", true, 40, StressTest::threads);
+      for (int i = 0; i < 20; i++) {
+         step("changed many times in one tick " + i, false, 2, () -> {
+            for (int k = 0; k < 300; k++) {
+               BlockPos p = from.offset(RND.nextInt(16), RND.nextInt(10), RND.nextInt(16));
+               for (int n = RND.nextInt(5); n >= 0; n--) {
+                  if (RND.nextInt(3) == 0) {
+                     level.setBlock(p, (RND.nextBoolean() ? Blocks.AIR : Blocks.STONE).defaultBlockState(), 3);
+                     PLACED.remove(p);
+                  } else {
+                     fill(RND, p);
+                  }
+               }
+            }
+         });
+      }
+      step("changes settle", true, 40, () -> {
+      });
+      step("the same after the changes", true, 1, StressTest::compareMany);
+      step("light of every shape", false, 1, () -> {
+         for (Map.Entry<BlockPos, ShapeData> e : PLACED.entrySet()) {
+            BlockState s = level.getBlockState(e.getKey());
+            int light = level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, e.getKey());
+            check(light >= s.getLightEmission(), "light of a shape: " + light + " under its own " + s.getLightEmission() + " " + e.getValue());
+         }
+         clear(from, from.offset(16, 10, 16));
+         PLACED.clear();
+      });
+      step("dark again", false, 60, () -> {
+      });
+      step("no light left behind", false, 1, () -> {
+         for (BlockPos p : BlockPos.betweenClosed(from, from.offset(16, 10, 16))) {
+            int light = level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, p);
+            check(light == 0, "light left behind: " + light + " at " + p);
+         }
+      });
+      step("things fall on every shape", false, 90, () -> {
+         DROPPED.clear();
+         int i = 0;
+         for (int s : shapes()) {
+            for (int t = 0; t < 4; t++, i++) {
+               BlockPos p = new BlockPos(X + i % 22 * 2 - 22, Y, Z + i / 22 * 2 + 4);
+               put(p, new ShapeData(s, t * 5 % 6, t, 0, 0, Blocks.STONE.defaultBlockState(), null, ""));
+               ItemEntity e = new ItemEntity(level, p.getX() + 0.3 + RND.nextDouble() * 0.4, p.getY() + 1.6, p.getZ() + 0.3 + RND.nextDouble() * 0.4, new ItemStack(Items.STICK));
+               e.setDeltaMovement(Vec3.ZERO);
+               level.addFreshEntity(e);
+               DROPPED.put(e, p);
+            }
+         }
+      });
+      step("they lie on top", false, 1, () -> {
+         for (Map.Entry<ItemEntity, BlockPos> en : DROPPED.entrySet()) {
+            ItemEntity e = en.getKey();
+            ShapeData d = data(level, en.getValue());
+            check(!e.isRemoved(), "fell out of the world: from " + d);
+            check(e.getY() > Y - 0.01, "fell through the floor: from " + d + " to " + e.position());
+            check(level.noCollision(e, e.getBoundingBox().deflate(0.02)), "stuck in a shape: " + d + " at " + e.position().subtract(Vec3.atLowerCornerOf(en.getValue())));
+         }
+         clear(new BlockPos(X - 24, Y, Z), new BlockPos(X + 24, Y + 2, Z + 50));
+      });
+      step("walking up a slope", false, 1, StressTest::walk);
+      step("start again", false, 40, StressTest::start);
+      step("the edges of the world", false, 40, () -> {
+         PLACED.clear();
+         for (int i = 0; i < 60; i++) {
+            // the highest and the lowest layer, and both sides of a chunk border
+            fill(RND, new BlockPos(192 + i % 20, i / 20 == 0 ? 319 : i / 20 == 1 ? -64 : -40, 207 + i % 2));
+         }
+      });
+      step("the edges on the client", true, 1, StressTest::compareMany);
+      step("clean edges", false, 20, StressTest::wipe);
+      visit("far east", "tp @a 29999000 0 200", 29999000, 0, 200);
+      visit("far west", "tp @a -29999000 0 -29999000", -29999000, 0, -29999000);
+      visit("nether", "execute in minecraft:the_nether run tp @a 40 90 40", 40, 90, 40);
+      visit("end", "execute in minecraft:the_end run tp @a 150 80 150", 150, 80, 150);
+      for (String name : new String[]{"far east", "nether", "far west", "end"}) {
+         String go = GO.get(name);
+         step("back to " + name, false, 160, () -> {
+            cmd(go);
+            PLACED.clear();
+            PLACED.putAll(ELSEWHERE.get(name));
+         });
+         step("the same in " + name, true, 1, StressTest::compareMany);
+         step("wipe " + name, false, 5, StressTest::wipe);
+      }
+      step("home", false, 120, () -> {
+         cmd("execute in minecraft:overworld run tp @a " + X + " " + (Y + 8) + " " + Z);
+         cmd("gamemode creative @a");
+      });
+      for (int i = 0; i < 6; i++) {
+         int k = i;
+         step("edits before closing " + k, false, 30, () -> {
+            for (int n = 0; n < 400; n++) {
+               fill(RND, from.offset(RND.nextInt(16), RND.nextInt(6), RND.nextInt(16)));
+            }
+         });
+         step("world closed and opened " + k, true, 120, () -> {
+            LEFT.add(new java.lang.ref.WeakReference<>(mc.level));
+            reopen();
+         });
+         step("the same after opening " + k, true, 1, StressTest::compareMany);
+         step("the same on the server " + k, false, 1, () -> {
+            for (Map.Entry<BlockPos, ShapeData> e : PLACED.entrySet()) {
+               check(e.getValue().equals(data(level, e.getKey())), "saved: " + e.getValue() + " is " + data(level, e.getKey()));
+            }
+         });
+      }
+      step("old worlds are let go", true, 1, () -> {
+         for (int i = 0; i < 4; i++) {
+            System.gc();
+         }
+         long still = LEFT.stream().filter(r -> r.get() != null).count();
+         System.out.println("[stress] " + still + " of " + LEFT.size() + " closed worlds still in memory, " + usedMb() + " MB");
+         check(still <= 1, "closed worlds kept in memory: " + still);
+      });
+      step("clean up", false, 5, StressTest::wipe);
+   }
+
+   private static final Map<String, String> GO = new HashMap<>();
+
+   private static void visit(String name, String go, int x, int y, int z) {
+      GO.put(name, go);
+      step("to " + name, false, 160, () -> {
+         cmd("gamemode spectator @a");
+         cmd(go);
+      });
+      step("shapes in " + name, false, 60, () -> {
+         PLACED.clear();
+         for (int i = 0; i < 300; i++) {
+            fill(RND, new BlockPos(x + RND.nextInt(12) - 6, y - 8 + RND.nextInt(6), z + RND.nextInt(12) - 6));
+         }
+         ELSEWHERE.put(name, new LinkedHashMap<>(PLACED));
+      });
+      step("on the client in " + name, true, 1, StressTest::compareMany);
+   }
+
+   private static void wipe() {
+      PLACED.keySet().forEach(p -> level.setBlock(p, Blocks.AIR.defaultBlockState(), 3));
+      PLACED.clear();
+   }
+
+   /** saved data with parts missing, as older versions, commands and other programs leave it: read, saved and read it stays the same */
+   private static void halfSaved() {
+      String[] keys = {"Shape", "side", "turn", "offsetX", "Disconnected", "Base", "Secondary", "Boxes", "Data", "Panels", "Turned"};
+      List<ShapeData> all = every(Blocks.STONE.defaultBlockState());
+      BlockState[] m = materials();
+      for (int i = 0; i < 6000; i++) {
+         ShapeData d = all.get(RND.nextInt(all.size()));
+         d = new ShapeData(d.shape(), d.side(), d.turn(), d.shape() < 200 ? RND.nextInt(17) - 8 : 0, RND.nextInt(64), m[RND.nextInt(m.length)],
+            RND.nextInt(3) == 0 ? m[RND.nextInt(m.length)] : null, d.extra(), RND.nextInt(4) == 0 && Panels.allowed(d.shape()) ? Panels.NONE.with(RND.nextInt(6), m[RND.nextInt(m.length)]) : Panels.NONE);
+         CompoundTag tag = new CompoundTag();
+         ShapeBE.writeData(d, tag);
+         String gone = "";
+         for (int n = RND.nextInt(4); n > 0; n--) {
+            String k = keys[RND.nextInt(keys.length)];
+            tag.remove(k);
+            gone += k + " ";
+         }
+         if (RND.nextInt(3) == 0) {
+            tag.putByte("Turned", (byte) (RND.nextInt(9) - 1));
+         }
+         try {
+            BlockState state = GtnhArch.SHAPE.get().defaultBlockState();
+            for (int n = RND.nextInt(4); n > 0; n--) {
+               state = state.rotate(net.minecraft.world.level.block.Rotation.CLOCKWISE_90);
+            }
+            ShapeData read = ShapeBE.readData(tag, state);
+            CompoundTag again = new CompoundTag();
+            ShapeBE.writeFixed(read, again);
+            ShapeData twice = ShapeBE.readData(again, state);
+            check(read.equals(twice), "half saved data: without " + gone + "| " + read + " became " + twice);
+            if (gone.isEmpty() && !tag.contains("Turned")) {
+               check(ShapeBE.readData(tag).equals(d), "nothing missing, yet not the same | " + d + " became " + ShapeBE.readData(tag));
+            }
+            check(ShapeBlock.shapeFor(read) != null, "no outline | " + read);
+         } catch (RuntimeException e) {
+            check(false, "half saved data: without " + gone + "| " + d + " threw " + e);
+         }
+      }
+   }
+
+   /** a settings file full of nonsense never stops anything and never gives an impossible value */
+   private static void settings() throws Exception {
+      java.nio.file.Path dir = java.nio.file.Files.createTempDirectory("stress5");
+      java.nio.file.Path file = dir.resolve("gtnh_arch-client.toml");
+      gtnharch.ConfigFile c = new gtnharch.ConfigFile(dir, true);
+      String good = java.nio.file.Files.readString(file);
+      String bits = "[]\"'=#\n\t,. truefalse019-ab\u00e9\u4e00\\";
+      for (int i = 0; i < 3000; i++) {
+         StringBuilder s = new StringBuilder(good);
+         for (int n = RND.nextInt(30); n > 0 && s.length() > 1; n--) {
+            int at = RND.nextInt(s.length());
+            switch (RND.nextInt(3)) {
+               case 0 -> s.deleteCharAt(at);
+               case 1 -> s.insert(at, bits.charAt(RND.nextInt(bits.length())));
+               default -> s.setLength(Math.max(1, RND.nextInt(6) == 0 ? at : s.length()));
+            }
+         }
+         java.nio.file.Files.writeString(file, s.toString());
+         c.refresh();
+         check(gtnharch.ArchConfig.MATCH_LIGHTS_VALUES.contains(c.matchLights()) && c.emissionStrength() >= 1 && c.emissionStrength() <= 254 && c.emissionSkip() != null,
+            "settings: " + c.matchLights() + " " + c.emissionStrength() + " " + c.emissionSkip());
+      }
+      java.nio.file.Files.writeString(file, good);
+      c.refresh();
+      check(c.shaderLight() == gtnharch.ArchConfig.DEFAULT_SHADER_LIGHT && c.matchLights().equals(gtnharch.ArchConfig.DEFAULT_MATCH_LIGHTS), "settings do not come back after nonsense");
+   }
+
+   /** any list a shader pack may bring: its own entries stay, lamps only get numbers the pack knows, and all threads agree */
+   private static void lampLists() throws Exception {
+      List<BlockState> lit = new ArrayList<>(), dark = new ArrayList<>();
+      for (Block b : net.minecraft.core.registries.BuiltInRegistries.BLOCK) {
+         for (BlockState s : b.getStateDefinition().getPossibleStates()) {
+            (s.getLightEmission() > 0 ? lit : dark).add(s);
+         }
+      }
+      // half of the rounds with every lamp matched to any other, vanilla ones too
+      java.lang.reflect.Field f = gtnharch.ArchConfig.class.getDeclaredField("source");
+      f.setAccessible(true);
+      gtnharch.ArchConfig.Source mine = (gtnharch.ArchConfig.Source) f.get(null);
+      java.nio.file.Path dir = java.nio.file.Files.createTempDirectory("stress5");
+      java.nio.file.Files.writeString(dir.resolve("gtnh_arch-client.toml"), "skipNamespaces = []\nmatchUnlistedLights = \"any\"\n");
+      gtnharch.ArchConfig.Source any = new gtnharch.ConfigFile(dir, true);
+      long twins = 0L, added = 0L;
+      for (int round = 0; round < 25; round++) {
+         it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap<BlockState> ids = new it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap<>();
+         ids.defaultReturnValue(-1);
+         for (int n = round * 12; n > 0; n--) {
+            ids.put(lit.get(RND.nextInt(lit.size())), RND.nextInt(30000));
+            ids.put(dark.get(RND.nextInt(dark.size())), RND.nextInt(30000));
+         }
+         Map<BlockState, Integer> own = new HashMap<>(ids);
+         gtnharch.ArchConfig.setSource(round % 2 == 0 ? mine : any);
+         gtnharch.client.UnlistedLights.fill(ids);
+         added += ids.size() - own.size();
+         check(own.entrySet().stream().allMatch(e -> ids.getInt(e.getKey()) == e.getValue()), "a lamp the pack lists was changed");
+         check(ids.object2IntEntrySet().stream().allMatch(e -> own.containsKey(e.getKey()) || own.containsValue(e.getIntValue()) && e.getKey().getLightEmission() >= 8), "a number the pack does not know");
+         Map<BlockState, BlockState> first = new HashMap<>();
+         lit.stream().filter(s -> s.getLightEmission() >= 8).limit(400).forEach(s -> first.put(s, null));
+         java.util.Queue<String> bad = new java.util.concurrent.ConcurrentLinkedQueue<>();
+         java.util.concurrent.ConcurrentHashMap<BlockState, BlockState> said = new java.util.concurrent.ConcurrentHashMap<>();
+         Thread[] t = new Thread[4];
+         for (int i = 0; i < t.length; i++) {
+            t[i] = new Thread(() -> {
+               try {
+                  for (BlockState s : first.keySet()) {
+                     BlockState k = gtnharch.client.UnlistedLights.known(ids, s);
+                     BlockState other = said.putIfAbsent(s, k);
+                     if (other != null && other != k || k != s && !ids.containsKey(k)) {
+                        bad.add(s + " is " + k + " and " + other);
+                     }
+                  }
+               } catch (Throwable e) {
+                  bad.add(e.toString());
+               }
+            });
+            t[i].start();
+         }
+         for (Thread x : t) {
+            x.join();
+         }
+         check(bad.isEmpty(), "lamps in many threads: " + bad.peek());
+         twins += said.entrySet().stream().filter(e -> e.getKey() != e.getValue()).count();
+      }
+      gtnharch.ArchConfig.setSource(mine);
+      System.out.println("[stress] " + twins + " lamps passed as another one, " + added + " put on the lists");
+      check(added > 20, "hardly any lamp was put on a list: " + added);
+      check(twins > 500, "hardly any lamp was matched: " + twins);
+   }
+
+   private static long print(ShapeModels.RenderKey key) {
+      long sum = 0L;
+      for (BakedQuad q : quads(key)) {
+         // in any order: the lists for the six sides are not sorted among themselves
+         long h = java.util.Arrays.hashCode(corners(q));
+         sum += h * h + 31L * h;
+      }
+      return sum;
+   }
+
+   /** chunks are drawn by several threads while a resource reload empties everything: each gets the right faces */
+   private static void threads() throws Exception {
+      List<BlockPos> at = new ArrayList<>(PLACED.keySet());
+      Map<BlockPos, ShapeModels.RenderKey> keys = new HashMap<>();
+      Map<BlockPos, Long> right = new HashMap<>();
+      for (BlockPos p : at) {
+         ShapeModels.RenderKey k = ShapeModels.key(mc.level, p, null);
+         keys.put(p, k);
+         right.put(p, print(k));
+      }
+      long until = System.currentTimeMillis() + 12000L;
+      java.util.concurrent.atomic.AtomicLong drawn = new java.util.concurrent.atomic.AtomicLong(), emptied = new java.util.concurrent.atomic.AtomicLong();
+      java.util.Queue<String> bad = new java.util.concurrent.ConcurrentLinkedQueue<>();
+      Thread[] t = new Thread[9];
+      for (int i = 0; i < t.length; i++) {
+         int n = i;
+         t[i] = new Thread(() -> {
+            Random r = new Random(n);
+            try {
+               while (System.currentTimeMillis() < until && bad.size() < 5) {
+                  if (n == 8) {
+                     Thread.sleep(r.nextInt(300));
+                     Geometry.clearCaches();
+                     ShapeModels.clearCaches();
+                     emptied.incrementAndGet();
+                     continue;
+                  }
+                  BlockPos p = at.get(r.nextInt(at.size()));
+                  ShapeModels.RenderKey k = ShapeModels.key(mc.level, p, null);
+                  if (!keys.get(p).equals(k)) {
+                     bad.add("other key for " + PLACED.get(p) + ": " + k + " not " + keys.get(p));
+                  } else if (print(k) != right.get(p)) {
+                     bad.add("other faces for " + PLACED.get(p));
+                  }
+                  drawn.incrementAndGet();
+               }
+            } catch (Throwable e) {
+               java.io.StringWriter w = new java.io.StringWriter();
+               e.printStackTrace(new java.io.PrintWriter(w));
+               bad.add(w.toString());
+            }
+         });
+         t[i].start();
+      }
+      for (Thread x : t) {
+         x.join();
+      }
+      System.out.println("[stress] drawn " + drawn + " times by 8 threads, caches emptied " + emptied + " times");
+      check(bad.isEmpty(), "threads: " + bad.peek());
+      check(drawn.get() > 5000 && emptied.get() > 10, "threads did too little: " + drawn + " " + emptied);
+      checks += (int) Math.min(100000L, drawn.get());
+   }
+
+   /** a roof tile is walked up without a jump, from the one side that slopes that way */
+   private static void walk() {
+      int up = 0;
+      for (int t = 0; t < 4; t++) {
+         BlockPos p = new BlockPos(X, Y, Z + 10);
+         clear(p.offset(-2, 0, -3), p.offset(2, 3, 3));
+         put(p, new ShapeData(0, 0, t, 0, 0, Blocks.STONE.defaultBlockState(), null, ""));
+         sp.getAbilities().flying = false;
+         sp.noPhysics = false;
+         sp.setPos(p.getX() + 0.5, Y, p.getZ() - 0.8);
+         double top = Y, jerk = 0.0;
+         for (int i = 0; i < 44; i++) {
+            double was = sp.getY();
+            sp.move(net.minecraft.world.entity.MoverType.SELF, new Vec3(0.0, -0.06, 0.05));
+            jerk = Math.max(jerk, sp.getY() - was);
+            top = Math.max(top, sp.getY());
+         }
+         System.out.println("[stress] roof tile, turn " + t + ": up to " + (top - Y) + ", steepest step " + jerk + ", got to " + (sp.getZ() - p.getZ()));
+         if (top - Y > 0.9 && jerk < 0.2) {
+            up++;
+         }
+         clear(p, p);
+      }
+      check(up == 1, "roof tile walked up from " + up + " sides, not one");
    }
 }

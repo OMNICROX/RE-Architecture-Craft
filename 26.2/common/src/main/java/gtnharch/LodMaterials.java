@@ -13,7 +13,8 @@ import net.minecraft.world.level.block.state.BlockState;
  * (Distant Horizons, Voxy...) only see the shape block itself; they ask here what to draw in its place.
  */
 public final class LodMaterials {
-   private static final Map<Level, Map<Long, BlockState>> BY_LEVEL = Collections.synchronizedMap(new WeakHashMap<>());
+   /** level, chunk ({@link #chunk}), position: by chunk, because a city has hundreds of thousands of shapes */
+   private static final Map<Level, Map<Long, Map<Long, BlockState>>> BY_LEVEL = Collections.synchronizedMap(new WeakHashMap<>());
 
    /**
     * Shapes that were just unloaded. A far-distance renderer works on a chunk a moment after the game has saved it, when
@@ -42,17 +43,33 @@ public final class LodMaterials {
          remove(be);
          return;
       }
-      BY_LEVEL.computeIfAbsent(level, l -> new ConcurrentHashMap<>()).put(be.getBlockPos().asLong(), d.base());
+      long pos = be.getBlockPos().asLong();
+      BY_LEVEL.computeIfAbsent(level, l -> new ConcurrentHashMap<>()).compute(chunk(pos), (k, m) -> {
+         Map<Long, BlockState> in = m == null ? new ConcurrentHashMap<>() : m;
+         in.put(pos, d.base());
+         return in;
+      });
+   }
+
+   private static long chunk(long pos) {
+      return (long) (BlockPos.getX(pos) >> 4) << 32 | (BlockPos.getZ(pos) >> 4) & 0xFFFFFFFFL;
    }
 
    public static void remove(ShapeBE be) {
       Level level = be.getLevel();
       if (level != null) {
-         Map<Long, BlockState> m = BY_LEVEL.get(level);
-         BlockState was = m == null ? null : m.remove(be.getBlockPos().asLong());
-         if (was != null) {
-            gone(level, be.getBlockPos().asLong(), was);
+         Map<Long, Map<Long, BlockState>> m = BY_LEVEL.get(level);
+         if (m == null) {
+            return;
          }
+         long pos = be.getBlockPos().asLong();
+         m.computeIfPresent(chunk(pos), (k, in) -> {
+            BlockState was = in.remove(pos);
+            if (was != null) {
+               gone(level, pos, was);
+            }
+            return in.isEmpty() ? null : in;
+         });
       }
    }
 
@@ -88,26 +105,27 @@ public final class LodMaterials {
             g[0] = new Gone();
          }
       }
-      Map<Long, BlockState> m = BY_LEVEL.get(level);
-      if (m == null || m.isEmpty()) {
+      Map<Long, Map<Long, BlockState>> m = BY_LEVEL.get(level);
+      if (m == null) {
          return;
       }
-      java.util.HashMap<Long, Boolean> chunks = new java.util.HashMap<>();
-      for (java.util.Iterator<Map.Entry<Long, BlockState>> it = m.entrySet().iterator(); it.hasNext(); ) {
-         Map.Entry<Long, BlockState> e = it.next();
-         int cx = BlockPos.getX(e.getKey()) >> 4, cz = BlockPos.getZ(e.getKey()) >> 4;
-         if (!chunks.computeIfAbsent(((long) cx << 32 | cz & 0xFFFFFFFFL), k -> level.getChunkSource().getChunk(cx, cz, false) != null)) {
-            it.remove();
-            gone(level, e.getKey(), e.getValue());
+      for (Long chunk : m.keySet()) {
+         int cx = (int) (chunk >> 32), cz = (int) (long) chunk;
+         if (level.getChunkSource().getChunk(cx, cz, false) == null) {
+            Map<Long, BlockState> in = m.remove(chunk);
+            if (in != null) {
+               in.forEach((pos, was) -> gone(level, pos, was));
+            }
          }
       }
    }
 
    /** the material a shape at this position shows, or null; level is the Minecraft level object */
    public static BlockState get(Object level, int x, int y, int z) {
-      Map<Long, BlockState> m = BY_LEVEL.get(level);
+      Map<Long, Map<Long, BlockState>> m = BY_LEVEL.get(level);
       long pos = BlockPos.asLong(x, y, z);
-      BlockState now = m == null ? null : m.get(pos);
+      Map<Long, BlockState> in = m == null ? null : m.get(chunk(pos));
+      BlockState now = in == null ? null : in.get(pos);
       if (now != null) {
          return now;
       }

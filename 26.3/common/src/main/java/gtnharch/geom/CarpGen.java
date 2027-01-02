@@ -339,14 +339,11 @@ public final class CarpGen {
 
    public static void boxes(int[] var0, Mesh var1) {
       for (int var2 = 0; var2 + 6 < var0.length; var2 += 7) {
-         double[][] var3 = new double[][]{
-            {1.0, 0.0, 0.0, (double)var0[var2 + 3] / 16.0},
-            {-1.0, 0.0, 0.0, (double)(-var0[var2]) / 16.0},
-            {0.0, 1.0, 0.0, (double)var0[var2 + 4] / 16.0},
-            {0.0, -1.0, 0.0, (double)(-var0[var2 + 1]) / 16.0},
-            {0.0, 0.0, 1.0, (double)var0[var2 + 5] / 16.0},
-            {0.0, 0.0, -1.0, (double)(-var0[var2 + 2]) / 16.0}
-         };
+         if (sharesRoom(var0, var2)) {
+            cutBox(var0, var2, var1);
+            continue;
+         }
+         double[][] var3 = planes(var0, var2);
          int var4 = var1.faces.size();
          convex(var3, var0[var2 + 6] == 1 ? 3 : 1, var1);
 
@@ -356,6 +353,103 @@ public final class CarpGen {
             }
          }
       }
+   }
+
+   private static boolean sharesRoom(int[] all, int i) {
+      for (int o = 0; o + 6 < all.length; o += 7) {
+         if (o != i && all[o] < all[i + 3] && all[o + 3] > all[i] && all[o + 1] < all[i + 4] && all[o + 4] > all[i + 1]
+            && all[o + 2] < all[i + 5] && all[o + 5] > all[i + 2]) {
+            return true;
+         }
+      }
+      return false;
+   }
+
+   /** where two boxes share room the bigger one shows, of two equal ones the first */
+   private static boolean goesFirst(int[] all, int a, int b) {
+      int va = (all[a + 3] - all[a]) * (all[a + 4] - all[a + 1]) * (all[a + 5] - all[a + 2]);
+      int vb = (all[b + 3] - all[b]) * (all[b + 4] - all[b + 1]) * (all[b + 5] - all[b + 2]);
+      return va != vb ? va > vb : a < b;
+   }
+
+   /**
+    * A box that shares room with others. No piece placed by hand does, but converted worlds and commands have them. Two sides in
+    * the very same place would flicker (z-fighting), so each side only keeps the parts that are neither inside another box nor
+    * in the same place as the side of one that {@link #goesFirst}.
+    */
+   private static void cutBox(int[] all, int i, Mesh mesh) {
+      for (int axis = 0; axis < 3; axis++) {
+         int u = (axis + 1) % 3, v = (axis + 2) % 3;
+         for (int end = 0; end < 2; end++) {
+            int at = all[i + axis + 3 * end];
+            List<int[]> left = new ArrayList<>();
+            left.add(new int[]{all[i + u], all[i + v], all[i + u + 3], all[i + v + 3]});
+            for (int o = 0; o + 6 < all.length && !left.isEmpty(); o += 7) {
+               if (o == i) {
+                  continue;
+               }
+               int low = all[o + axis], high = all[o + axis + 3];
+               boolean inside = low < at && at < high;
+               boolean same = at == (end == 1 ? high : low) && goesFirst(all, o, i);
+               boolean behind = at == (end == 1 ? low : high) && all[o + 6] == all[i + 6];
+               if (inside || same || behind) {
+                  left = without(left, all[o + u], all[o + v], all[o + u + 3], all[o + v + 3]);
+               }
+            }
+            for (int[] r : left) {
+               int[] b = new int[]{all[i], all[i + 1], all[i + 2], all[i + 3], all[i + 4], all[i + 5]};
+               b[u] = r[0];
+               b[v] = r[1];
+               b[u + 3] = r[2];
+               b[v + 3] = r[3];
+               int from = mesh.faces.size();
+               convex(planes(b, 0), all[i + 6] == 1 ? 3 : 1, mesh);
+               for (int f = mesh.faces.size() - 1; f >= from; f--) {
+                  V3 n = mesh.faces.get(f).normal;
+                  double out = axis == 0 ? n.x : axis == 1 ? n.y : n.z;
+                  if (end == 1 ? out < 0.5 : out > -0.5) {
+                     mesh.faces.remove(f);
+                  }
+               }
+            }
+         }
+      }
+   }
+
+   private static List<int[]> without(List<int[]> rects, int u0, int v0, int u1, int v1) {
+      List<int[]> out = new ArrayList<>();
+      for (int[] r : rects) {
+         if (r[0] >= u1 || r[2] <= u0 || r[1] >= v1 || r[3] <= v0) {
+            out.add(r);
+            continue;
+         }
+         int lo = Math.max(r[0], u0), hi = Math.min(r[2], u1);
+         if (r[0] < lo) {
+            out.add(new int[]{r[0], r[1], lo, r[3]});
+         }
+         if (hi < r[2]) {
+            out.add(new int[]{hi, r[1], r[2], r[3]});
+         }
+         if (r[1] < v0) {
+            out.add(new int[]{lo, r[1], hi, v0});
+         }
+         if (v1 < r[3]) {
+            out.add(new int[]{lo, v1, hi, r[3]});
+         }
+      }
+      return out;
+   }
+
+   /** the six planes of the box that starts at var2 */
+   private static double[][] planes(int[] var0, int var2) {
+      return new double[][]{
+         {1.0, 0.0, 0.0, (double)var0[var2 + 3] / 16.0},
+         {-1.0, 0.0, 0.0, (double)(-var0[var2]) / 16.0},
+         {0.0, 1.0, 0.0, (double)var0[var2 + 4] / 16.0},
+         {0.0, -1.0, 0.0, (double)(-var0[var2 + 1]) / 16.0},
+         {0.0, 0.0, 1.0, (double)var0[var2 + 5] / 16.0},
+         {0.0, 0.0, -1.0, (double)(-var0[var2 + 2]) / 16.0}
+      };
    }
 
    static boolean hiddenByNeighbour(Mesh.Face var0, int[] var1, int var2) {

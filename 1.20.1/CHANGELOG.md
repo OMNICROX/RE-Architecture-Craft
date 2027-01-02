@@ -1,3 +1,15 @@
+# RE:Architecture Craft 1.8.2
+
+## Speed
+
+- **More FPS in worlds with a great many shapes.** The list that tells Distant Horizons and Voxy what each shape is made of was read from end to end every two seconds. In a city of 400,000 shapes that took about 5% of the time the game had for drawing. It is kept by chunk now, so only the chunks are looked at. Everything looks the same.
+- **Big builds take far less memory (Forge 1.20.1).** Other mods add hidden data to every block that stores something, and each shape carried about 1.2 KB of it that nobody ever used. A city of 500,000 shapes had over a gigabyte of it. Shapes don't take any of that now, and they load faster too.
+- Shapes that look the same share their description in memory.
+
+## Fixed
+
+- **No more speckled, flickering patches where two shapes overlap in the same block.** Shapes placed by hand never overlap, but converted or pasted builds can have a beam running through a post. Each spot is drawn once now: the bigger piece shows. Builds you already have look right without placing anything again.
+
 # RE:Architecture Craft 1.8.1
 
 ## Recipe viewers
